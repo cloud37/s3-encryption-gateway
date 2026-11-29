@@ -41,7 +41,7 @@ func (h *Handler) loadMPUManifest(ctx context.Context, c s3.Client, bucket, pare
 	}
 	loaded := &loadedMPUManifest{IsV2: class.Format == crypto.FormatMPUV2}
 	if loaded.IsV2 {
-		if meta[crypto.MetaMPUManifestVersion] != "2" {
+		if meta[crypto.MetaMPUManifestVersion] != "2" && meta[crypto.MetaMPUManifestVersion] != "3" {
 			return nil, fmt.Errorf("invalid companion marker")
 		}
 		// ClassifyObject has already validated the binding; use its bytes directly.

@@ -823,6 +823,9 @@ func (e *engine) EncryptMPUManifest(ctx context.Context, object ObjectContext, b
 	if bindingID == [16]byte{} {
 		return nil, nil, fmt.Errorf("mpu manifest: binding ID is required")
 	}
+	if e.kmsManager != nil {
+		return e.encryptEnvelopeMPUManifest(ctx, object, bindingID, plaintext)
+	}
 	algorithm := e.preferredAlgorithm
 	salt, err := e.generateSalt()
 	if err != nil {
@@ -859,6 +862,9 @@ func (e *engine) DecryptMPUManifest(ctx context.Context, object ObjectContext, b
 	expanded, err := e.expandMetadataForCrypto(metadata)
 	if err != nil {
 		return nil, err
+	}
+	if expanded[MetaObjectFormatVersion] == "mpu-manifest-v3" || expanded[MetaMPUManifestVersion] == "3" {
+		return e.decryptEnvelopeMPUManifest(ctx, object, bindingID, ciphertext, expanded)
 	}
 	if expanded[MetaObjectFormatVersion] != "mpu-manifest-v2" || expanded[MetaMPUManifestVersion] != "2" {
 		return nil, fmt.Errorf("mpu manifest: missing v2 marker")
