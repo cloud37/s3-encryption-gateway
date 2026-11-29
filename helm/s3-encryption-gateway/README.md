@@ -1033,6 +1033,15 @@ not reloaded from chart/config files. If backend bucket deletion succeeds but
 Valkey policy cleanup fails, retry cleanup and resolve the stale key before
 reusing that bucket name.
 
+To configure a bucket's CORS policy with `PutBucketCors` or remove it with
+`DeleteBucketCors`, use a gateway credential scoped to that bucket with
+`config.auth.credentials[].bucketPermissions: [manage]`. Object `rw` alone does
+not grant bucket management. `GetBucketCors` requires bucket read access. For
+credential examples and the equivalent runtime YAML, see the
+[frontend access-key guidance](../../docs/DEPLOYMENT.md#example-frontend-roles).
+Gateway-mode CORS management also requires backend ListObjects permission for
+bucket existence probes.
+
 > **Credentials warning:** `config.cors.allowCredentials` is a nonstandard,
 > deployment-level opt-in. When enabled, the gateway echoes only a syntactically
 > validated concrete request Origin for a matching rule; stored/fallback `*`

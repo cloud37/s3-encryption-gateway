@@ -729,8 +729,11 @@ cors:
   allow_credentials: false
 ```
 
-Configure Origin/method/header rules via signed PUT /bucket?cors using a scoped
-manage credential. XML example:
+Configure Origin/method/header rules via signed PUT /bucket?cors using a gateway
+credential scoped to the bucket with `bucket_permissions: [manage]`. Object
+`rw` permission alone does not grant bucket management; GET /bucket?cors needs
+bucket read access, while DELETE also requires `manage`. See the
+[frontend role examples](#example-frontend-roles). XML example:
 
 ```xml
 <CORSConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">

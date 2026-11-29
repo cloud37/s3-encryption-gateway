@@ -14,7 +14,7 @@ is not encrypted.
 **Latest stable baseline: v0.12.3. Candidate review: November 16, 2026.**
 
 The inventory and released-behavior tables describe stable v0.12.3. The
-The `0.13.0-rc3` candidate retains the RC2 feature scope, including gateway-managed
+`0.13.0-rc3` candidate retains the RC2 feature scope, including gateway-managed
 CORS (GH-322), signed Content-Length recovery (GH-356), and signed browser POST
 (GH-353), and adds the GH-410 filtered-listing and GH-409 range-read fixes. Independent
 GH-353 isolated-tree verification passed; it is not combined-main runtime
@@ -172,7 +172,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 |---|---|---|---|---|
 | `CreateBucket` | PUT B | Supported | C | Proxy raw LocationConstraint XML, 64 KiB body cap and bucket-name validation. Backend handles Object Lock creation options. [Bucket evidence](#evidence-index). |
 | `DeleteBucket` | DELETE B | Supported | D | Guarded proxy; backend must permit deleting the bucket. [Bucket evidence](#evidence-index). |
-| `DeleteBucketCors` | DELETE B `?cors` | Supported | M | Proxy; no gateway-side CORS store in this release. [Configuration evidence](#evidence-index). |
+| `DeleteBucketCors` | DELETE B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode deletes the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `DeleteBucketEncryption` | DELETE B `?encryption` | Supported | M | Proxy backend encryption defaults. [Configuration evidence](#evidence-index). |
 | `DeleteBucketInventoryConfiguration` | DELETE B `?inventory&id=...` | Supported | M | Proxy named configuration; route parity covered, provider workflow not independently covered. |
 | `DeleteBucketLifecycle` | DELETE B `?lifecycle` | Supported | M | Proxy. Lifecycle acts on ciphertext and does not coordinate key/companion retention. [Configuration evidence](#evidence-index). |
@@ -181,7 +181,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 | `DeleteBucketWebsite` | DELETE B `?website` | Supported | M | Proxy; route parity covered, website workflow not independently covered. |
 | `GetBucketAcl` | GET B `?acl` | Supported | R | Proxy. [Configuration evidence](#evidence-index). |
 | `GetBucketAnalyticsConfiguration` | GET B `?analytics&id=...` | Supported | R | Proxy named configuration; route parity covered, provider workflow not independently covered. |
-| `GetBucketCors` | GET B `?cors` | Supported | R | Proxy; does not make gateway-generated responses CORS-readable. [Configuration evidence](#evidence-index). |
+| `GetBucketCors` | GET B `?cors` | Supported | R | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode returns the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `GetBucketEncryption` | GET B `?encryption` | Supported | R | Proxy backend defaults. [Configuration evidence](#evidence-index). |
 | `GetBucketInventoryConfiguration` | GET B `?inventory&id=...` | Supported | R | Proxy named configuration; route parity covered, provider workflow not independently covered. |
 | `GetBucketLifecycleConfiguration` | GET B `?lifecycle` | Supported | R | Proxy. [Configuration evidence](#evidence-index). |
@@ -198,7 +198,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 | `ListBucketInventoryConfigurations` | GET B `?inventory` | Supported | R | Shared proxy route without `id`; first-page backend passthrough only. `continuation-token` is rejected. No independent list/pagination test. |
 | `ListBuckets` | GET `/` | Supported | L | Proxy request then filtered/rebuilt XML; new pagination/filter queries rejected and successful-response continuation/region fields not projected. [Bucket evidence](#evidence-index). |
 | `PutBucketAcl` | PUT B `?acl` | Supported | M | Proxy; independent manage grant required. [Configuration evidence](#evidence-index). |
-| `PutBucketCors` | PUT B `?cors` | Supported | M | Proxy only. Gateway-managed evaluation remains [GH-322](https://github.com/cloud37/s3-encryption-gateway/issues/322). [Configuration evidence](#evidence-index). |
+| `PutBucketCors` | PUT B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode stores the policy in shared Valkey; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `PutBucketEncryption` | PUT B `?encryption` | Supported | M | Proxy backend defaults, not gateway encryption policy. [Configuration evidence](#evidence-index). |
 | `PutBucketIntelligentTieringConfiguration` | PUT B `?intelligent-tiering&id=...` | Supported | M | Proxy named configuration; GET/list/delete counterpart operations are not implemented. Route parity covered, provider workflow not independently covered. |
 | `PutBucketInventoryConfiguration` | PUT B `?inventory&id=...` | Supported | M | Proxy named configuration; report contents are backend ciphertext metadata, not translated plaintext metadata. Route parity covered. |
