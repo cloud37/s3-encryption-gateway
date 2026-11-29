@@ -149,8 +149,8 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/audit/sink.go:479` | G304 | Production | operator-controlled directory/path; no-follow exclusive creation and inode/type/mode revalidation precede writes |
 | `internal/config/config.go:2142` | G703 | Production | AUTH_CREDENTIALS_FILE is operator-selected; HTTP requests cannot choose its path |
 | `internal/crypto/engine.go:147` | G115 | Production | field count was checked above |
-| `internal/crypto/engine.go:1947` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
-| `internal/crypto/engine.go:2013` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
+| `internal/crypto/engine.go:1953` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
+| `internal/crypto/engine.go:2019` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
 | `internal/crypto/keymanager_memory.go:304` | G115 | Production | n=len(ciphertext)/8-1; j=0..5 and i=0..n-1 imply 1<=counter<=6*n<MaxInt |
 | `internal/crypto/keymanager_openbao.go:852` | G304 | Production | JWT path is operator-configured or the projected ServiceAccount path; requests cannot choose it |
 | `internal/crypto/password_keymanager.go:88` | G115 | Production | constructor and derivation validate 100000..2000000 iterations before encoding |
