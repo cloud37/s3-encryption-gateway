@@ -47,7 +47,14 @@ methodology are in [performance](PERFORMANCE.md#encryption-mode-benchmarks).
 
 Envelope mode generates a per-object DEK and wraps it with a KEK. The production
 server still requires an encryption password/key-file source; retain the original
-password for legacy object/MPU reads. Password fallback is distinct from a KMS
+password for legacy object/MPU reads. In particular, historical password-sealed
+encrypted MPU manifests use a password-derived sealing key, even
+when their payload DEK is KEK-wrapped. Those objects require both the original
+password/key-file and the retained KEK. Changing the password makes them unreadable
+until the original password is restored; losing it can prevent recovery despite
+retaining every KEK version. New envelope-sealed manifests remove this additional
+password dependency, but existing manifests are not automatically migrated.
+Password fallback is distinct from a KMS
 dual-read window and cannot decrypt arbitrary objects wrapped by an unavailable KMS.
 
 ## Supported Adapters
@@ -251,6 +258,9 @@ state is process-local; operate per replica or use a coordinated fleet deploymen
 - Inventory active/retained key versions and their dependent objects, MPU manifests,
   Valkey state DEK, metadata key, and backups. Cold/locked objects still matter.
 - Back up config and required keys; verify current provider health and old-object reads.
+- Retain and back up the original encryption password/key-file for password-sealed
+  MPU manifests as well as password-encrypted payloads. KEK promotion does not
+  re-seal these manifests or make their password safe to retire.
 - Choose provider-specific promotion: explicit AES active version, Cosmian key order,
   or Transit server version. Retain old decrypt capability across the fleet.
 - Drain/coordinate writers and long-running requests where required; consult the

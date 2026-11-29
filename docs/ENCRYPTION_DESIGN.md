@@ -109,6 +109,20 @@ Identical part retries can return the committed ETag; changing claimed plaintext
 is rejected rather than reusing deterministic nonces. Completion validates the
 selected ordered committed set and persists the authenticated manifest.
 
+New manifests written with a KeyManager use the `mpu-manifest-v3` sealing format:
+`[4-byte big-endian header length][JSON key envelope/nonce/algorithm][AEAD ciphertext]`.
+The header is bounded to 64 KiB and authenticated together with the companion
+bucket/key, binding ID, and a distinct sealing-version domain. A fresh 32-byte
+manifest key is wrapped through the KeyManager; it is separate from the upload
+DEK. The MPU payload and decrypted manifest JSON remain version 2. Password-only
+KeyManagers still require their password to unwrap keys.
+
+Historical `mpu-manifest-v2` seals remain readable and require the original
+password even when the upload DEK is KEK-wrapped. Enabling the new writer or
+promoting a KEK does not migrate these manifests. Retain that password until a
+verified rewrite has covered all required objects and backups. A dedicated
+manifest-only migration tool is not provided by this change.
+
 The companion is integrity-critical for completed MPU reads. GET/copy fail closed
 if it cannot be used; HEAD/listing may retain ciphertext sizes under the advisory
 size exception. Historical parent versions and companion versions do not have an
