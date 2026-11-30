@@ -28,18 +28,23 @@ This chart is available at: **https://cloud37.github.io/s3-encryption-gateway**
 ### OCI registry (GHCR)
 
 Signed OCI releases are published at `ghcr.io/cloud37/s3-encryption-gateway-helm`.
-`0.13.0-rc3` is a release candidate for isolated validation only; do not use it
+`0.13.0-rc4` is a release candidate for isolated validation only; do not use it
 for production workloads. Use the latest stable chart for production.
 **Known SeaweedFS limitation:** Listings of objects with version histories can
 silently omit keys (confirmed with SeaweedFS 4.52–4.54). Do not use affected
-listings for delete-enabled sync or completeness-critical migrations. RC3 fixes
-the separate GH-410 gateway pagination defect, not this upstream behavior; no
+listings for delete-enabled sync or completeness-critical migrations. RC4 retains
+the fix for the separate GH-410 gateway pagination defect, not this upstream behavior; no
 runtime feature gate prevents affected requests.
+**MPU key lifecycle (GH-438):** New manifests use KeyManager-wrapped sealing keys.
+Keep the original password/key-file for historical manifests; no automatic
+migration is included. Older releases cannot read the new v3 seals: upgrade
+readers before writers and do not roll back after new writes without a verified
+recovery plan. Password-only KeyManagers and startup still require a password.
 Install a specific chart version with:
 
 ```bash
 helm install my-gateway oci://ghcr.io/cloud37/s3-encryption-gateway-helm \
-  --version 0.13.0-rc3
+  --version 0.13.0-rc4
 ```
 
 For strongest artifact pinning, install by the immutable manifest digest:
@@ -622,7 +627,7 @@ Valkey instance above; no separate deployment. All fields use the
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `image.repository` | Container image repository | `cloud37io/s3-encryption-gateway` |
-| `image.tag` | Container image tag | `"0.13.0-rc3"` |
+| `image.tag` | Container image tag | `"0.13.0-rc4"` |
 | `image.pullPolicy` | Image pull policy | `IfNotPresent` |
 | `imagePullSecrets` | Image pull secrets | `[]` |
 | `nameOverride` | Override the chart name portion of resource names | `""` |
@@ -1033,6 +1038,15 @@ not reloaded from chart/config files. If backend bucket deletion succeeds but
 Valkey policy cleanup fails, retry cleanup and resolve the stale key before
 reusing that bucket name.
 
+To configure a bucket's CORS policy with `PutBucketCors` or remove it with
+`DeleteBucketCors`, use a gateway credential scoped to that bucket with
+`config.auth.credentials[].bucketPermissions: [manage]`. Object `rw` alone does
+not grant bucket management. `GetBucketCors` requires bucket read access. For
+credential examples and the equivalent runtime YAML, see the
+[frontend access-key guidance](../../docs/DEPLOYMENT.md#example-frontend-roles).
+Gateway-mode CORS management also requires backend ListObjects permission for
+bucket existence probes.
+
 > **Credentials warning:** `config.cors.allowCredentials` is a nonstandard,
 > deployment-level opt-in. When enabled, the gateway echoes only a syntactically
 > validated concrete request Origin for a matching rule; stored/fallback `*`
@@ -1359,7 +1373,7 @@ helm install gw-blue . \
 
 # Green side (new version):
 helm install gw-green . \
-  --set image.tag=0.13.0-rc3 \
+  --set image.tag=0.13.0-rc4 \
   --values examples/values-green.yaml \
   --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
 
@@ -1454,7 +1468,7 @@ changes.
 
 5. **TLS**: Enable TLS on the gateway listener (`config.tls.enabled`) and use cert-manager for automatic certificate rotation.
 
-6. **FIPS**: Use `image.tag: 0.13.0-rc3-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
+6. **FIPS**: Use `image.tag: 0.13.0-rc4-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
 
 ## Troubleshooting
 
