@@ -40,7 +40,8 @@ The S3 Encryption Gateway is a transparent HTTP proxy that sits between your app
 
 ## S3 Compatibility and Limitations
 
-> **0.13.0-rc3 candidate:** Includes the GH-410 filtered-listing pagination fix,
+> **0.13.0-rc4 candidate:** Adds KeyManager-wrapped MPU manifest seals (GH-438)
+> and retains the GH-410 filtered-listing pagination fix,
 > GH-409 chunked range-read optimization, gateway-managed CORS (GH-322), signed
 > browser POST (GH-353), signed Content-Length recovery (GH-356), and strict
 > encrypted-source reads (GH-380). For isolated non-production validation only;
@@ -48,7 +49,7 @@ The S3 Encryption Gateway is a transparent HTTP proxy that sits between your app
 >
 > **Known SeaweedFS limitation:** Listings of objects with version histories can
 > silently omit keys. Do not use affected listings for delete-enabled sync or
-> completeness-critical migration. RC3 does not fix the upstream defect or block
+> completeness-critical migration. RC4 does not fix the upstream defect or block
 > affected requests. See the [scope and warning](docs/S3_API_IMPLEMENTATION.md#seaweedfs-versioned-listing-limitation).
 
 See the single [S3 compatibility reference](docs/S3_API_IMPLEMENTATION.md):
@@ -62,7 +63,7 @@ migration, operations, and contribution guidance.
 > Backend CORS alone is insufficient for encrypted paths: preflight is forwarded,
 > but gateway-generated responses lack the required CORS headers. Gateway-managed
 > preflight and response headers were not available in v0.12.3; they are included
-> in the 0.13.0-rc3 candidate ([#322](https://github.com/cloud37/s3-encryption-gateway/issues/322)).
+> in the 0.13.0-rc4 candidate ([#322](https://github.com/cloud37/s3-encryption-gateway/issues/322)).
 
 **Candidate validation:** Test against the intended browser/client and provider.
 See the [evidence scope](docs/TESTING.md#gh-353-post-acceptance-contract),
@@ -71,11 +72,17 @@ See the [evidence scope](docs/TESTING.md#gh-353-post-acceptance-contract),
 and [signed-length contract](docs/S3_API_IMPLEMENTATION.md#sigv4-signed-content-length-gh-356),
 plus the [POST contract](docs/S3_API_IMPLEMENTATION.md#browser-post-object-gh-353).
 
-> **Strict-read migration (GH-380, included in 0.13.0-rc3):**
+> **Strict-read migration (GH-380, included in 0.13.0-rc4):**
 > `require_encryption: true` denies plaintext reads and copy sources, including
 > objects already present in protected buckets. Migrate before enabling it; see
 > [migration guidance](docs/DEPLOYMENT.md#strict-read-migration-gh-380) and the
 > [encryption design](docs/ENCRYPTION_DESIGN.md#strict-object-reads-gh-380).
+
+> **MPU key retention and rollback (GH-438):** RC4 removes the gateway-password
+> dependency from new externally KEK-wrapped manifest seals, not existing data.
+> Retain the original password/key-file for historical manifests. Older releases
+> cannot read new v3 seals; upgrade readers before writers and plan rollback
+> accordingly. See [RC4 upgrade notes](CHANGELOG.md#0130-rc4--2026-11-30).
 
 ## Who Needs This?
 

@@ -21,6 +21,22 @@ publication until the checks below have been reviewed for the final merged commi
 
 ## Pre-Release Checklist
 
+### RC4 preparation (2026-11-30)
+
+`0.13.0-rc4` includes GH-438 KeyManager-wrapped MPU manifest seals and the
+source-derived gosec inventory correction. Historical password-sealed manifests
+are not automatically migrated: retain their original password/key-file and
+required KEKs. Older releases cannot read v3 manifest seals; reader-first rollout
+and a verified rollback/recovery plan are required before new writes.
+Password-optional startup and dedicated manifest-only migration tooling are not
+included. The RC3 provider limitations below remain applicable to RC4.
+
+This is local release preparation only. No push, manual tag, publication, or
+rebuilt-image scan/signing acceptance is implied. Crypto/API race suites and
+focused FIPS regressions passed for GH-438; the inventory correction passed its
+focused CI race test. Review all required CI and rebuilt-artifact/provider
+evidence before accepting the candidate.
+
 ### RC3-specific accepted limitation (2026-11-16)
 
 For `0.13.0-rc3`, the maintainer approved a narrowly scoped unsupported

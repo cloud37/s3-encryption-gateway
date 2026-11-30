@@ -6,6 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0-rc4] — 2026-11-30
+
+### ⚠️ Release Candidate: Validate Before Production Use ⚠️
+
+This candidate supersedes `0.13.0-rc3` for isolated, non-production validation.
+It retains the RC3 feature scope and documented provider limitations. Requester,
+browser/provider acceptance and OpenStack Swift verification remain pending;
+the SeaweedFS versioned-listing defect is not fixed or certified by this release.
+
+### Fixed
+
+- **Envelope-mode MPU manifest key lifecycle (GH-438):** Seal new multipart
+  manifests with a separate random key wrapped through the KeyManager, rather
+  than always deriving the sealing key from `encryption.password`. The versioned
+  `mpu-manifest-v3` seal authenticates a bounded envelope body header, companion
+  identity, and binding ID. Newly written externally KEK-wrapped manifests remain
+  readable after changing the gateway password, provided the required KEK is
+  retained. The MPU payload and manifest JSON formats remain unchanged.
+- **CI suppression inventory:** Refresh two existing gosec suppression line
+  references shifted by GH-438; suppression rules, justifications, and the strict
+  inventory check are unchanged.
+
+### Upgrade and validation notes
+
+- **Keep the original password/key-file:** Historical password-sealed MPU
+  manifests require both their original password and the retained payload KEK.
+  They remain readable but are not automatically migrated. Password-only
+  KeyManagers remain password-dependent, and startup still requires a password.
+  No dedicated manifest-only migration tool is included. See
+  [key retention](docs/KMS_COMPATIBILITY.md#dual-read-window-and-key-rotation).
+- **Rollback:** Older gateway versions cannot read the new v3 manifest seals.
+  Upgrade all readers before enabling writers of the new format; do not roll
+  back to RC3 or earlier after writing v3 manifests without a verified recovery
+  plan. Preserve the required wrapping-key versions and manifest companions.
+- Local crypto/API race suites, focused GH-438 FIPS/race regressions, and vet
+  passed. The CI inventory correction passed its focused race test. These checks
+  are not full rebuilt-RC4 provider conformance or publication scan/signing evidence.
+- The RC3 SeaweedFS warnings and scoped conformance exclusions remain in effect;
+  skipped cases are not passes. Do not use affected versioned listings for
+  delete-enabled sync, backup inventory, or completeness-critical migrations.
+
 ## [0.13.0-rc3] — 2026-11-17
 
 ### ⚠️ Release Candidate: Validate Before Production Use ⚠️
