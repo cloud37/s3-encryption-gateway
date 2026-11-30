@@ -16,6 +16,7 @@ S3 Encryption Gateway. It supersedes the four older README files
 - [CI matrix](#ci-matrix)
 - [Coverage policy](#coverage-policy)
 - [GH-353 POST acceptance contract](#gh-353-post-acceptance-contract)
+- [GH-438 MPU password-change golden path](#gh-438-mpu-password-change-golden-path)
 - [Mutation testing](#mutation-testing)
 - [Troubleshooting](#troubleshooting)
 
@@ -50,6 +51,48 @@ Key rules:
    fixture.
 4. **Flaky tier 1 is a P0 bug.** Tier 1 is the fastest feedback loop;
     any flake in tier 1 is prioritised over feature work.
+
+## GH-438 MPU password-change golden path
+
+`TestConformance/<provider>/GH438_EncryptedMPUPasswordChange` reproduces the
+issue's self-contained AES KEK v1 scenario through the real HTTP gateway:
+
+1. Upload a 100 MiB object as twenty 5 MiB encrypted MPU parts and a small
+   single-PUT control, retaining the same KEK and backend throughout.
+2. Confirm the persisted companion uses the v3 seal and verify full GET SHA-256,
+   plaintext HEAD length, and ranges within a part, across parts, and at the tail.
+3. Shut down the first gateway, then create a fresh gateway, engine, caches, and
+   KeyManager, changing only the encryption password. Repeat all read checks.
+
+The case is registered in the normal Tier 2 suite with `CapEncryptedMPU`, so the
+existing Conformance local-provider matrix runs it without a separate CI selector.
+Run the focused local matrix with Docker available:
+
+```bash
+GATEWAY_TEST_SKIP_EXTERNAL=1 go test -count=1 -tags=conformance -race -v \
+  -timeout 30m \
+  -run '^TestConformance_NoProviderNameLiterals$|^TestConformance$/^(minio|garage|rustfs|seaweedfs)$/^GH438_EncryptedMPUPasswordChange$' \
+  ./test/conformance/...
+```
+
+Require both phase subtests to pass on each intended provider; a fixture or
+capability skip is not GH-438 acceptance. This exercises current-source in-process
+gateway code and real Docker backends, not the published RC4 image, external KMS
+services, or migration of historical password-sealed manifests. Keep the original
+password for historical manifests and the required KEKs; older gateway releases
+cannot read new v3 seals.
+
+**Local verification — 2026-11-30:** The focused command above passed with race
+detection on MinIO, Garage, RustFS, and SeaweedFS, including both phase subtests
+on every provider, with no skips (28.055s package runtime). The provider-name
+literal guard also passed. Log: `/tmp/opencode/gh438-conformance-rerun.log`.
+The initial run failed the v3 assertion because the fixture supplied a KeyManager
+without enabling it in the configuration used by bucket-policy engines; the
+fixture was corrected to set `key_manager.enabled: true`, without changing
+production code or weakening assertions. Package-wide conformance `go vet`
+remains blocked by an existing copy-lock warning in
+`test/conformance/literal_rejection_helper_test.go:62`. This is focused local
+GH-438 evidence, not a full-suite or published-image acceptance result.
 
 ## GH-353 POST acceptance contract
 

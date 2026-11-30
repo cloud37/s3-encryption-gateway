@@ -139,6 +139,7 @@ func TestConformance(t *testing.T) {
 				{"SEC49_OversizeSignedPayloadNoMutation", provider.CapMultipartUpload, testSEC49_OversizeSignedPayloadNoMutation},
 
 				// Multipart operations.
+				{"GH438_EncryptedMPUPasswordChange", provider.CapEncryptedMPU, testGH438_EncryptedMPUPasswordChange},
 				{"Multipart_Basic", provider.CapMultipartUpload, testMultipartBasic},
 				{"Multipart_StandardMetadata", provider.CapMultipartUpload, testMultipartStandardMetadata},
 				{"Multipart_Abort", provider.CapMultipartUpload, testMultipartAbort},
