@@ -6,7 +6,7 @@ import (
 )
 
 // renovate: datasource=docker depName=amazon/aws-cli versioning=docker
-const awsCLIImage = "amazon/aws-cli:2.42.7"
+const awsCLIImage = "amazon/aws-cli:2.43.3"
 
 // renovate: datasource=docker depName=python versioning=docker
 const pythonImage = "python:3.15-slim"
