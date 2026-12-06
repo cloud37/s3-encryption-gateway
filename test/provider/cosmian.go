@@ -23,7 +23,7 @@ import (
 )
 
 // renovate: datasource=docker depName=ghcr.io/cosmian/kms versioning=docker
-const cosmianKMSImage = "ghcr.io/cosmian/kms:5.29.0"
+const cosmianKMSImage = "ghcr.io/cosmian/kms:5.30.0"
 
 const (
 
