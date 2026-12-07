@@ -984,6 +984,7 @@ func (h *Handler) uploadPartCopyReencryptMPU(
 	var claimStore mpu.StateStore
 	var claim mpu.PartClaim
 	var reservation mpu.Reservation
+	var copyClientETag string
 	reservationOwned := false
 	if store := h.mpuStateStore; store != nil {
 		var state *mpu.UploadState
@@ -1005,32 +1006,58 @@ func (h *Handler) uploadPartCopyReencryptMPU(
 			return nil, 0, fmt.Errorf("uploadPartCopyReencryptMPU: unwrap destination DEK: %w", dekErr)
 		}
 		claimBytes, claimErr := mpu.ComputePartClaim(dek, partNumber, int64(len(plaintextData)), bytes.NewReader(plaintextData))
-		zeroBytes(dek)
 		if claimErr != nil {
+			zeroBytes(dek)
 			return nil, 0, claimErr
+		}
+		clientETag, etagErr := plaintextPartETag(bytes.NewReader(plaintextData))
+		if etagErr != nil {
+			zeroBytes(dek)
+			return nil, 0, etagErr
 		}
 		token := make([]byte, 16)
 		if _, err := rand.Read(token); err != nil {
+			zeroBytes(dek)
 			return nil, 0, err
 		}
 		claim = mpu.PartClaim{PartNumber: partNumber, Claim: base64.RawURLEncoding.EncodeToString(claimBytes[:]), PlainLen: int64(len(plaintextData)), Token: base64.RawURLEncoding.EncodeToString(token)}
 		reservation, err = store.ReservePart(ctx, uploadID, claim)
 		if err != nil {
+			zeroBytes(dek)
 			if errors.Is(err, mpu.ErrPartInProgress) {
 				h.metrics.RecordMPUPartClaim("lease_active")
 			}
 			return nil, 0, err
 		}
 		if reservation.AlreadyDone {
+			clientETag = reservation.CommittedETag
+			if reservation.CommittedClientETagSealed != "" {
+				clientETag, err = openPartETag(dek, uploadID, partNumber, reservation.CommittedClientETagSealed)
+				if err != nil {
+					zeroBytes(dek)
+					return nil, 0, err
+				}
+			}
+			zeroBytes(dek)
 			h.metrics.RecordMPUPartClaim("identical")
-			return &s3.CopyPartResult{ETag: reservation.CommittedETag, LastModified: time.Now()}, int64(len(plaintextData)), nil
+			return &s3.CopyPartResult{ETag: clientETag, LastModified: time.Now()}, int64(len(plaintextData)), nil
 		}
+		if clientETag != "" {
+			claim.ClientETagSealed, err = sealPartETag(dek, uploadID, partNumber, clientETag)
+			if err != nil {
+				zeroBytes(dek)
+				_ = store.ReleasePart(ctx, uploadID, partNumber, reservation.Token)
+				return nil, 0, err
+			}
+		}
+		zeroBytes(dek)
 		if reservation.Reacquired {
 			h.metrics.RecordMPUPartClaim("lease_reacquired")
 		}
 		h.metrics.RecordMPUPartClaim("reserved")
 		claimStore = store
 		reservationOwned = true
+		copyClientETag = clientETag
 	}
 	defer func() {
 		if reservationOwned && claimStore != nil {
@@ -1094,6 +1121,9 @@ func (h *Handler) uploadPartCopyReencryptMPU(
 		}
 	}
 
+	if copyClientETag != "" {
+		etag = copyClientETag
+	}
 	return &s3.CopyPartResult{
 		ETag:         etag,
 		LastModified: time.Now(),

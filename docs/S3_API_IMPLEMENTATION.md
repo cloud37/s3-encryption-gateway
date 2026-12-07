@@ -539,7 +539,7 @@ is not a new full-provider pass report.
 | Conditional headers | If-Match/If-None-Match/If-Modified-Since/If-Unmodified-Since/If-Range not mapped/evaluated on typed GET/HEAD. No guaranteed conditional 304/412 or If-Range behavior. |
 | Six GET response overrides | Content type/language/encoding/disposition, cache control, expires override projected values on authenticated GET/range/cache; not HEAD. |
 | Checksum mode / attributes | No durable plaintext checksum response contract; typed reads do not map checksum-mode. GetObjectAttributes absent. |
-| ETag | Original recorded encrypted single-object ETag if available; otherwise backend. MPU uses backend multipart ETag; PUT/listing backend ETag, not universal plaintext MD5. |
+| ETag | GET/HEAD use a recorded original ETag when available, otherwise backend; MPU object and ListObjects ETags are backend-defined. Non-FIPS encrypted non-SSE-C PUT acknowledges plaintext MD5, but streaming GET/HEAD can differ. SSE-C and FIPS PUT use backend ETag. |
 | Metadata | Six standard fields and filtered user metadata through shared projector; internal markers/aliases/blobs hidden. See [encryption metadata model](ENCRYPTION_DESIGN.md#encrypted-object-metadata-model). |
 | Version/delete-marker output | GET/HEAD backend version wins requested fallback. Typed write/delete responses do not consistently project destination version/delete-marker fields. |
 | Other backend headers | Typed reads are not generic passthrough: do not assume lifecycle/restore/SSE/checksum/CORS headers survive. |
@@ -625,10 +625,16 @@ audit prior escaped-key copies/moves using [migration](MIGRATION.md).
 | Copy source conditions | x-amz-copy-source-if-* not mapped by typed source/native part inputs. |
 | Metadata/tagging directive | COPY inherits source fields, REPLACE request fields; invalid metadata directive rejected. Tagging-directive not full source-tag COPY/REPLACE parity. |
 | Part retry/replacement | Immutable first-content claims: identical retry supported; changed content/reservation conflict 409 OperationAborted. Abort/new upload to change part. |
+| Encrypted part ETags (GH-454) | Non-FIPS new parts expose plaintext MD5 on UploadPart, UploadPartCopy and ListParts; FIPS new parts and parts predating this change use backend ETags. Retries retain their original tag across build profiles. Client tags are encrypted in Valkey control records; completion validates them before forwarding saved backend ETags. Plaintext MD5 reveals equality and may enable guessing. |
 | Completion XML | Selected ordered PartNumber/ETag set validated; additional per-part checksum XML not carried into backend input. |
 | Inline Object Lock | PUT parses/validates but typed adapter does not persist; initiation fields not captured. Native copy maps lock; re-encrypted copy has PUT limitation. Completion retention/hold uses separate post-completion calls, not atomic. |
 | Governance bypass | Truthy bypass refused with 403 on retention/delete paths; no S3 admin override. |
 | DeleteObjects | Key/VersionId mapped, per-key results; Quiet ignored, conditional fields and full marker-version output absent. |
+
+GH-454 rollout: drain encrypted multipart traffic, upgrade every gateway replica,
+then resume it. Older replicas cannot translate the new client part tags, and
+rollback requires draining uploads containing new part records first. Existing
+version-2 part records without a client tag retain their previous backend ETags.
 
 ### Passthrough Request Header Contract
 

@@ -543,7 +543,7 @@ func TestGH353PostBufferedBoundaryAndSSECEtag(t *testing.T) {
 			}
 		}
 	})
-	t.Run("ordinary PUT preserves backend ETag and sealed original metadata", func(t *testing.T) {
+	t.Run("ordinary PUT selects client ETag and preserves sealed original metadata", func(t *testing.T) {
 		body := []byte("ordinary PUT ETag")
 		for _, customerMode := range []bool{false, true} {
 			engine, err := newAPIUnitEngine([]byte("ordinary-put-etag-password"))
@@ -564,8 +564,12 @@ func TestGH353PostBufferedBoundaryAndSSECEtag(t *testing.T) {
 			if writeErr != nil {
 				t.Fatal(writeErr)
 			}
-			if result.ClientETag != result.Backend.ETag {
-				t.Fatalf("result ETag=%q backend=%q", result.ClientETag, result.Backend.ETag)
+			want := result.Backend.ETag
+			if !customerMode && newUploadETagHash() != nil {
+				want = quoteETag(expectedOriginalETagForBuild(body))
+			}
+			if result.ClientETag != want {
+				t.Fatalf("result ETag=%q want=%q", result.ClientETag, want)
 			}
 			if got, want := backend.mockS3Client.metadata["bucket/key"][crypto.MetaOriginalETag], expectedOriginalETagForBuild(body); got != want {
 				t.Fatalf("PUT sealed ETag=%q want engine-computed %q", got, want)
@@ -898,7 +902,11 @@ func TestGH353PutOptions_ForwardedViaSharedWriter(t *testing.T) {
 			if bodyReader.reads <= 1 {
 				t.Fatalf("signed option request did not exercise fragmented body reads: reads=%d", bodyReader.reads)
 			}
-			if response.Header().Get("ETag") != `"opaque-backend"` {
+			wantETag := `"opaque-backend"`
+			if !hasCustomerSSE(client.options) && newUploadETagHash() != nil {
+				wantETag = quoteETag(expectedOriginalETagForBuild([]byte("body")))
+			}
+			if response.Header().Get("ETag") != wantETag {
 				t.Fatalf("ETag=%q", response.Header().Get("ETag"))
 			}
 			for _, header := range []string{sseCustomerKey, sseKMSContextHeader} {

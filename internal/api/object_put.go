@@ -133,6 +133,18 @@ func (h *Handler) putObjectData(ctx context.Context, client s3.Client, in object
 	if in.Operation == "PostObject" && in.PlainETag != "" && !hasCustomerSSE(in.Options) {
 		engineMetadata["ETag"] = in.PlainETag
 	}
+	var etagReader *uploadETagReader
+	passthrough := false
+	switch engine.(type) {
+	case crypto.PassthroughEngine, *crypto.PassthroughEngine:
+		passthrough = true
+	}
+	if in.Operation == "PutObject" && !hasCustomerSSE(in.Options) && !passthrough {
+		if digest := newUploadETagHash(); digest != nil {
+			etagReader = &uploadETagReader{r: in.Body, h: digest}
+			in.Body = etagReader
+		}
+	}
 	encryptStart := time.Now()
 	encryptedReader, encryptedMetadata, encryptErr := engine.Encrypt(ctx, crypto.ObjectContext{Bucket: in.Bucket, Key: in.Key}, in.Body, engineMetadata)
 	encryptDuration := time.Since(encryptStart)
@@ -322,7 +334,13 @@ func (h *Handler) putObjectData(ctx context.Context, client s3.Client, in object
 			// Preserve the legacy best-effort behavior for formats whose ciphertext
 			// size cannot be inverted: the object write succeeds, but the helper
 			// does not claim an inferred exact plaintext size or update size cache.
-			return objectWriteResult{Backend: backendResult, ClientETag: backendResult.ETag, PlainSize: in.PlainLength}, nil
+			clientETag := backendResult.ETag
+			if class.Encrypted && !hasCustomerSSE(in.Options) && !isSSECustomerBackendObject(backendResult.Headers) {
+				if computed := etagReader.etag(in.PlainLength, in.HaveLength); computed != "" {
+					clientETag = computed
+				}
+			}
+			return objectWriteResult{Backend: backendResult, ClientETag: clientETag, PlainSize: in.PlainLength, CustomerSSE: hasCustomerSSE(in.Options)}, nil
 		}
 		resultPlainSize = plainSize
 		exactPlainSize = false
@@ -348,6 +366,11 @@ func (h *Handler) putObjectData(ctx context.Context, client s3.Client, in object
 		h.recordPlaintextSize(ctx, in.Bucket, in.Key, plaintextSize{Size: plainSize, Exact: true, Source: "original-size"})
 	}
 	customerSSE := hasCustomerSSE(in.Options) || isSSECustomerBackendObject(backendResult.Headers)
+	if in.Operation == "PutObject" && class.Encrypted && !customerSSE {
+		if computed := etagReader.etag(in.PlainLength, in.HaveLength); computed != "" {
+			return objectWriteResult{Backend: backendResult, ClientETag: computed, PlainSize: resultPlainSize}, nil
+		}
+	}
 	if in.Operation == "PostObject" && class.Encrypted && !customerSSE && in.PlainETag != "" {
 		return objectWriteResult{Backend: backendResult, ClientETag: quoteETag(in.PlainETag), PlainSize: resultPlainSize, CustomerSSE: customerSSE}, nil
 	}

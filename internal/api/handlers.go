@@ -2500,6 +2500,7 @@ type encryptedMPUPartReservation struct {
 	reservation mpu.Reservation
 	plainBody   *s3.SeekableBody
 	plainLen    int64
+	clientETag  string
 	reserved    bool
 }
 
@@ -2525,17 +2526,24 @@ func (h *Handler) reserveEncryptedMPUPart(ctx context.Context, bucket, uploadID 
 		return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to prepare multipart upload part", HTTPStatus: http.StatusInternalServerError}
 	}
 	claimBytes, err := mpu.ComputePartClaim(dek, partNumber, plainBody.Len, plainBody)
-	zeroBytes(dek)
 	if err != nil {
+		zeroBytes(dek)
 		return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to claim multipart upload part", HTTPStatus: http.StatusInternalServerError}
+	}
+	clientETag, err := plaintextPartETag(plainBody)
+	if err != nil {
+		zeroBytes(dek)
+		return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to prepare multipart upload part", HTTPStatus: http.StatusInternalServerError}
 	}
 	tokenBytes := make([]byte, 16)
 	if _, err := rand.Read(tokenBytes); err != nil {
+		zeroBytes(dek)
 		return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to reserve multipart upload part", HTTPStatus: http.StatusInternalServerError}
 	}
 	claim := mpu.PartClaim{PartNumber: partNumber, Claim: base64.RawURLEncoding.EncodeToString(claimBytes[:]), PlainLen: plainBody.Len, Token: base64.RawURLEncoding.EncodeToString(tokenBytes)}
 	reservation, err := store.ReservePart(ctx, uploadID, claim)
 	if err != nil {
+		zeroBytes(dek)
 		code, status, msg := "ServiceUnavailable", http.StatusServiceUnavailable, "Multipart encryption state store unavailable; retry the part upload"
 		switch {
 		case errors.Is(err, mpu.ErrPartContentMismatch):
@@ -2558,9 +2566,27 @@ func (h *Handler) reserveEncryptedMPUPart(ctx context.Context, bucket, uploadID 
 		return encryptedMPUPartReservation{}, &S3Error{Code: code, Message: msg, HTTPStatus: status}
 	}
 	if reservation.AlreadyDone {
+		clientETag = reservation.CommittedETag
+		if reservation.CommittedClientETagSealed != "" {
+			clientETag, err = openPartETag(dek, uploadID, partNumber, reservation.CommittedClientETagSealed)
+			if err != nil {
+				zeroBytes(dek)
+				return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to authenticate multipart part state", HTTPStatus: http.StatusInternalServerError}
+			}
+		}
+		zeroBytes(dek)
 		h.metrics.RecordMPUPartClaim("identical")
-		return encryptedMPUPartReservation{store: store, reservation: reservation, plainBody: plainBody, plainLen: plainBody.Len}, nil
+		return encryptedMPUPartReservation{store: store, reservation: reservation, plainBody: plainBody, plainLen: plainBody.Len, clientETag: clientETag}, nil
 	}
+	if clientETag != "" {
+		claim.ClientETagSealed, err = sealPartETag(dek, uploadID, partNumber, clientETag)
+		if err != nil {
+			zeroBytes(dek)
+			_ = store.ReleasePart(ctx, uploadID, partNumber, reservation.Token)
+			return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to protect multipart part state", HTTPStatus: http.StatusInternalServerError}
+		}
+	}
+	zeroBytes(dek)
 	if reservation.Reacquired {
 		h.metrics.RecordMPUPartClaim("lease_reacquired")
 	}
@@ -2568,17 +2594,66 @@ func (h *Handler) reserveEncryptedMPUPart(ctx context.Context, bucket, uploadID 
 	if _, err := plainBody.Seek(0, io.SeekStart); err != nil {
 		return encryptedMPUPartReservation{}, &S3Error{Code: "InternalError", Message: "Failed to prepare multipart upload part", HTTPStatus: http.StatusInternalServerError}
 	}
-	return encryptedMPUPartReservation{store: store, claim: claim, reservation: reservation, plainBody: plainBody, plainLen: plainBody.Len, reserved: true}, nil
+	return encryptedMPUPartReservation{store: store, claim: claim, reservation: reservation, plainBody: plainBody, plainLen: plainBody.Len, clientETag: clientETag, reserved: true}, nil
 }
 
 // beginEncryptedMPUComplete atomically validates the exact client selection
 // before a manifest is written or the backend Complete operation is issued.
 func (h *Handler) beginEncryptedMPUComplete(ctx context.Context, uploadID string, req *CompleteMultipartUpload) (*mpu.UploadState, error) {
+	state, err := h.mpuStateStore.Get(ctx, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	byPart := make(map[int32]mpu.PartRecord, len(state.Parts))
+	for _, p := range state.Parts {
+		byPart[p.PartNumber] = p
+	}
+	var dek []byte
+	defer func() { zeroBytes(dek) }()
 	selected := make([]mpu.SelectedPart, len(req.Parts))
 	for i, part := range req.Parts {
-		selected[i] = mpu.SelectedPart{PartNumber: part.PartNumber, ETag: part.ETag}
+		record, ok := byPart[part.PartNumber]
+		if !ok || record.Status != mpu.PartStatusCommitted {
+			return nil, mpu.ErrCompleteMismatch
+		}
+		clientETag := record.ETag
+		if record.ClientETagSealed != "" {
+			if dek == nil {
+				dek, err = h.unwrapMPUDEK(ctx, state, state.Bucket, uploadID)
+				if err != nil {
+					return nil, err
+				}
+			}
+			clientETag, err = openPartETag(dek, uploadID, record.PartNumber, record.ClientETagSealed)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if strings.Trim(part.ETag, `"`) != strings.Trim(clientETag, `"`) {
+			return nil, mpu.ErrCompleteMismatch
+		}
+		selected[i] = mpu.SelectedPart{PartNumber: part.PartNumber, ETag: record.ETag}
 	}
-	state, _, err := h.mpuStateStore.BeginComplete(ctx, uploadID, selected)
+	state, _, err = h.mpuStateStore.BeginComplete(ctx, uploadID, selected)
+	if err != nil {
+		return nil, err
+	}
+	if state == nil {
+		return nil, mpu.ErrRevisionConflict
+	}
+	if len(state.Parts) != len(selected) {
+		_ = h.mpuStateStore.Reopen(ctx, uploadID, state.Revision)
+		return nil, mpu.ErrRevisionConflict
+	}
+	// The state store returns the atomically selected snapshot. Confirm the
+	// protected client tags we checked still match it before any backend write.
+	for i, p := range state.Parts {
+		old, ok := byPart[p.PartNumber]
+		if !ok || p.PartNumber != selected[i].PartNumber || old.ETag != p.ETag || old.ClientETagSealed != p.ClientETagSealed || old.Claim != p.Claim {
+			_ = h.mpuStateStore.Reopen(ctx, uploadID, state.Revision)
+			return nil, mpu.ErrRevisionConflict
+		}
+	}
 	return state, err
 }
 
@@ -2678,6 +2753,7 @@ func (h *Handler) handleUploadPart(w http.ResponseWriter, r *http.Request) {
 	var encMPUClaim mpu.PartClaim
 	var encMPUReservation mpu.Reservation
 	var encMPUReserved bool
+	var encMPUClientETag string
 	preUploadReservationOwned := false
 	defer func() {
 		if preUploadReservationOwned && encMPUClaimStore != nil {
@@ -2739,11 +2815,12 @@ func (h *Handler) handleUploadPart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if reserved.reservation.AlreadyDone {
-			writeObjectHeaders(w, http.Header{"Etag": []string{reserved.reservation.CommittedETag}})
+			writeObjectHeaders(w, http.Header{"Etag": []string{reserved.clientETag}})
 			w.WriteHeader(http.StatusOK)
 			return
 		}
 		encMPUClaimStore, encMPUClaim, encMPUReservation = reserved.store, reserved.claim, reserved.reservation
+		encMPUClientETag = reserved.clientETag
 		encMPUReserved = reserved.reserved
 		preUploadReservationOwned = reserved.reserved
 		inputReader = reserved.plainBody
@@ -2897,6 +2974,9 @@ func (h *Handler) handleUploadPart(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if encMPUClientETag != "" {
+		etag = encMPUClientETag
+	}
 	writeObjectHeaders(w, http.Header{"Etag": []string{etag}})
 	w.WriteHeader(http.StatusOK)
 	h.metrics.RecordS3Operation(r.Context(), "UploadPart", bucket, time.Since(start))
@@ -3031,6 +3111,9 @@ func (h *Handler) handleCompleteMultipartUpload(w http.ResponseWriter, r *http.R
 				}
 				h.writeObjectError(w, r, "CompleteMultipartUpload", (&S3Error{Code: code, Message: "The selected parts do not match committed encrypted MPU state", Resource: r.URL.Path, HTTPStatus: status}), start)
 				return
+			}
+			for i, p := range completeState.Parts {
+				parts[i].ETag = p.ETag
 			}
 		}
 		if manifestErr := h.writeMPUManifestObject(ctx, uploadID, bucket, key, s3Client, completeState); manifestErr != nil {
@@ -3792,6 +3875,15 @@ func (h *Handler) handleListParts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	uploadState, stateErr := h.uploadState(ctx, uploadID)
+	if stateErr != nil {
+		h.writeMissingMPUState(w, r, stateErr)
+		return
+	}
+	if uploadState != nil && validateMPURouteIdentity(uploadState, bucket, key) != nil {
+		h.writeObjectError(w, r, "ListParts", (&S3Error{Code: "NoSuchUpload", Message: "The specified multipart upload does not exist.", Resource: r.URL.Path, HTTPStatus: http.StatusNotFound}), start)
+		return
+	}
 	parts, err := s3Client.ListParts(ctx, bucket, key, uploadID)
 	if err != nil {
 		s3Err := TranslateError(err, bucket, key)
@@ -3808,13 +3900,14 @@ func (h *Handler) handleListParts(w http.ResponseWriter, r *http.Request) {
 	// like Docker Distribution track plaintext offsets. We have the per-upload
 	// plaintext sizes in Valkey; substitute them so the client sees consistent
 	// sizes.
-	var plainLenByPart map[int32]int64
-	if h.mpuStateStore != nil {
-		if uploadState, err := h.mpuStateStore.Get(ctx, uploadID); err == nil && uploadState != nil && len(uploadState.Parts) > 0 {
-			plainLenByPart = make(map[int32]int64, len(uploadState.Parts))
-			for _, pr := range uploadState.Parts {
-				plainLenByPart[pr.PartNumber] = pr.PlainLen
-			}
+	var records map[int32]mpu.PartRecord
+	encrypted := uploadState != nil && uploadState.PolicySnapshot.EncryptMultipartUploads
+	var dek []byte
+	defer func() { zeroBytes(dek) }()
+	if encrypted {
+		records = make(map[int32]mpu.PartRecord, len(uploadState.Parts))
+		for _, pr := range uploadState.Parts {
+			records[pr.PartNumber] = pr
 		}
 	}
 
@@ -3848,18 +3941,35 @@ func (h *Handler) handleListParts(w http.ResponseWriter, r *http.Request) {
 		PartNumberMarker: 0,
 		MaxParts:         1000,
 		IsTruncated:      false,
-		Parts:            make([]PartElement, len(parts)),
+		Parts:            make([]PartElement, 0, len(parts)),
 	}
 
-	for i, p := range parts {
-		result.Parts[i].PartNumber = p.PartNumber
-		result.Parts[i].ETag = p.ETag
-		if plainLen, ok := plainLenByPart[p.PartNumber]; ok && plainLen > 0 {
-			result.Parts[i].Size = plainLen
-		} else {
-			result.Parts[i].Size = p.Size
+	for _, p := range parts {
+		item := PartElement{PartNumber: p.PartNumber, ETag: p.ETag, Size: p.Size, LastModified: p.LastModified}
+		if encrypted {
+			pr, ok := records[p.PartNumber]
+			if !ok || pr.Status != mpu.PartStatusCommitted {
+				continue
+			}
+			if strings.Trim(pr.ETag, `"`) != strings.Trim(p.ETag, `"`) {
+				h.writeObjectError(w, r, "ListParts", (&S3Error{Code: "ServiceUnavailable", Message: "Multipart part state does not match the backend.", Resource: r.URL.Path, HTTPStatus: http.StatusServiceUnavailable}), start)
+				return
+			}
+			item.Size, item.ETag = pr.PlainLen, pr.ETag
+			if pr.ClientETagSealed != "" {
+				if dek == nil {
+					dek, err = h.unwrapMPUDEK(ctx, uploadState, bucket, uploadID)
+				}
+				if err == nil {
+					item.ETag, err = openPartETag(dek, uploadID, pr.PartNumber, pr.ClientETagSealed)
+				}
+				if err != nil {
+					h.writeObjectError(w, r, "ListParts", (&S3Error{Code: "InternalError", Message: "Failed to authenticate multipart part state.", Resource: r.URL.Path, HTTPStatus: http.StatusInternalServerError}), start)
+					return
+				}
+			}
 		}
-		result.Parts[i].LastModified = p.LastModified
+		result.Parts = append(result.Parts, item)
 	}
 
 	w.Header().Set("Content-Type", "application/xml")

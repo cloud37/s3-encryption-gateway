@@ -147,7 +147,7 @@ func TestMPU_Complete_SelectedSubsetManifestMatchesBackend(t *testing.T) {
 	manifest, err := crypto.UnmarshalMultipartManifest(plainManifest)
 	require.NoError(t, err)
 	require.Equal(t, []int32{1, 3}, []int32{manifest.Parts[0].PartNumber, manifest.Parts[1].PartNumber})
-	require.Equal(t, []string{etags[1], etags[3]}, []string{manifest.Parts[0].ETag, manifest.Parts[1].ETag})
+	require.Equal(t, []string{c.completeParts[0].ETag, c.completeParts[1].ETag}, []string{manifest.Parts[0].ETag, manifest.Parts[1].ETag})
 }
 
 func TestMPU_Complete_FinalizationAndBackendFailurePaths(t *testing.T) {

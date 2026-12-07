@@ -48,8 +48,10 @@ func testGH454SinglePutETag(t *testing.T, inst provider.Instance) {
 	if err != nil || resp.StatusCode != http.StatusOK {
 		t.Fatalf("PUT: status=%d body=%s read error=%v", resp.StatusCode, body, err)
 	}
-	if etag, want := resp.Header.Get("ETag"), gh454PlaintextETag(data); etag != want {
+	if etag, want := resp.Header.Get("ETag"), gh454PlaintextETag(data); !gh454FIPS && etag != want {
 		t.Errorf("PUT ETag = %q, s3cmd expects plaintext MD5 %q", etag, want)
+	} else if gh454FIPS && (etag == "" || etag == want) {
+		t.Errorf("FIPS PUT ETag = %q, expected opaque backend ETag", etag)
 	}
 	if got := get(t, gw, inst.Bucket, key); !bytes.Equal(got, data) {
 		t.Error("successful PUT did not round-trip plaintext")
@@ -73,8 +75,10 @@ func testGH454EncryptedPartETag(t *testing.T, inst provider.Instance) {
 	part1 := bytes.Repeat([]byte("a"), 5*1024*1024)
 	part2 := []byte("GH454 final part")
 	etag1 := uploadPart(t, gw, inst.Bucket, key, uploadID, 1, part1)
-	if want := gh454PlaintextETag(part1); etag1 != want {
+	if want := gh454PlaintextETag(part1); !gh454FIPS && etag1 != want {
 		t.Errorf("UploadPart 1 ETag = %q, s3cmd expects plaintext MD5 %q", etag1, want)
+	} else if gh454FIPS && (etag1 == "" || etag1 == want) {
+		t.Errorf("FIPS UploadPart 1 ETag = %q, expected opaque backend ETag", etag1)
 	}
 	if retry := uploadPart(t, gw, inst.Bucket, key, uploadID, 1, part1); retry != etag1 {
 		t.Errorf("identical retry ETag = %q, want %q", retry, etag1)
@@ -84,8 +88,10 @@ func testGH454EncryptedPartETag(t *testing.T, inst provider.Instance) {
 		t.Errorf("changed retry: status=%d body=%s, want 409 OperationAborted", status, body)
 	}
 	etag2 := uploadPart(t, gw, inst.Bucket, key, uploadID, 2, part2)
-	if want := gh454PlaintextETag(part2); etag2 != want {
+	if want := gh454PlaintextETag(part2); !gh454FIPS && etag2 != want {
 		t.Errorf("UploadPart 2 ETag = %q, s3cmd expects plaintext MD5 %q", etag2, want)
+	} else if gh454FIPS && (etag2 == "" || etag2 == want) {
+		t.Errorf("FIPS UploadPart 2 ETag = %q, expected opaque backend ETag", etag2)
 	}
 
 	u := fmt.Sprintf("%s/%s/%s?uploadId=%s", gw.URL, inst.Bucket, key, uploadID)
@@ -162,6 +168,9 @@ func (r *gh454S3cmdRunner) AssertOutput(code int, out, _ string) error {
 
 func testGH454S3cmdSinglePut(t *testing.T, inst provider.Instance) {
 	t.Helper()
+	if gh454FIPS {
+		t.Skip("s3cmd requires plaintext MD5 ETags, excluded from the FIPS profile")
+	}
 	gw := harness.StartGateway(t, inst, harness.WithKeyManager(makeAESKEKManager(t)),
 		harness.WithAuth(config.GatewayCredential{AccessKey: inst.AccessKey, SecretKey: inst.SecretKey}), harness.WithConfigMutator(gh454EnableKeyManager))
 	gh454RunS3cmd(t, inst, gw, false)
@@ -169,6 +178,9 @@ func testGH454S3cmdSinglePut(t *testing.T, inst provider.Instance) {
 
 func testGH454S3cmdEncryptedMPU(t *testing.T, inst provider.Instance) {
 	t.Helper()
+	if gh454FIPS {
+		t.Skip("s3cmd requires plaintext MD5 ETags, excluded from the FIPS profile")
+	}
 	vk := provider.StartValkey(context.Background(), t)
 	gw := harness.StartGateway(t, inst, harness.WithKeyManager(makeAESKEKManager(t)),
 		harness.WithValkeyAddr(vk.Addr), harness.WithEncryptedMPUForBucket(inst.Bucket),

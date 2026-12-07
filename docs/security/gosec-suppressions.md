@@ -139,8 +139,10 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/api/crypto_factory.go:435` | G402 | Production | operator-only diagnostic opt-in with ERROR warning; no certificate authentication, never a secure production mode |
 | `internal/api/crypto_factory.go:466` | G304 | Production | token or SecretID file reference is chosen by the operator, never by an S3 request |
 | `internal/api/handlers.go:1428` | G115 | Production | remaining is bounded by the positive int32 maxKeys |
-| `internal/api/handlers.go:4250` | G115 | Production | negative sizes are rejected above |
-| `internal/api/upload_part_copy.go:1091` | G115 | Production | chunkCount is bounded by MaxInt32 above |
+| `internal/api/handlers.go:4360` | G115 | Production | negative sizes are rejected above |
+| `internal/api/upload_etag_default.go:6` | G501 | Production | S3 upload ETag interoperability only, never authentication |
+| `internal/api/upload_etag_default.go:10` | G401 | Production | S3 upload ETag compatibility, not security |
+| `internal/api/upload_part_copy.go:1118` | G115 | Production | chunkCount is bounded by MaxInt32 above |
 | `internal/api/utils.go:5` | G501 | Production | S3 Content-MD5 interoperability header |
 | `internal/api/utils.go:304` | G704 | Production | host/scheme come only from operator backend config; requests supply path/query and redirects are disabled |
 | `internal/api/utils.go:367` | G401 | Production | required by S3 lifecycle APIs |
@@ -163,7 +165,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/crypto/range_optimization.go:189` | G115 | Production | negative offsets were rejected above |
 | `internal/crypto/range_optimization.go:252` | G115 | Production | ChunkCount was bounded by MaxInt64 above |
 | `internal/crypto/range_optimization.go:377` | G115 | Production | size was bounded by MaxInt64 above |
-| `internal/mpu/state.go:659` | G402 | Production | operator-only diagnostic opt-in with ERROR warning above; default requires authenticated TLS |
+| `internal/mpu/state.go:662` | G402 | Production | operator-only diagnostic opt-in with ERROR warning above; default requires authenticated TLS |
 | `internal/s3/backend_transport.go:27` | G402 | Production | explicit operator-controlled diagnostic configuration; startup emits a warning |
 | `internal/s3/client_bench_test.go:54` | G404 | Test fixture | deterministic benchmark fault timing only; never keys, tokens, or authorization |
 | `internal/s3/retry.go:46` | G115 | Production | n>0; modulo result is less than n<=MaxInt64; jitter only, not key material |

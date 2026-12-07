@@ -79,6 +79,7 @@ const (
 type PartRecord struct {
 	PartNumber          int32      `json:"pn"`
 	ETag                string     `json:"etag"`
+	ClientETagSealed    string     `json:"client_etag_sealed,omitempty"`
 	PlainLen            int64      `json:"plain_len"`
 	EncLen              int64      `json:"enc_len"`
 	ChunkCount          int32      `json:"chunks"`
@@ -89,23 +90,25 @@ type PartRecord struct {
 }
 
 type PartClaim struct {
-	PartNumber int32      `json:"pn"`
-	Claim      string     `json:"claim"`
-	PlainLen   int64      `json:"plain_len"`
-	Status     PartStatus `json:"status"`
-	Token      string     `json:"token"`
-	ETag       string     `json:"etag,omitempty"`
-	EncLen     int64      `json:"enc_len,omitempty"`
-	ChunkCount int32      `json:"chunks,omitempty"`
+	PartNumber       int32      `json:"pn"`
+	Claim            string     `json:"claim"`
+	PlainLen         int64      `json:"plain_len"`
+	Status           PartStatus `json:"status"`
+	Token            string     `json:"token"`
+	ETag             string     `json:"etag,omitempty"`
+	ClientETagSealed string     `json:"client_etag_sealed,omitempty"`
+	EncLen           int64      `json:"enc_len,omitempty"`
+	ChunkCount       int32      `json:"chunks,omitempty"`
 }
 
 type Reservation struct {
-	Token               string
-	Revision            uint64
-	CommittedETag       string
-	AlreadyDone         bool
-	LeaseUntilUnixMilli int64
-	Reacquired          bool
+	Token                     string
+	Revision                  uint64
+	CommittedETag             string
+	CommittedClientETagSealed string
+	AlreadyDone               bool
+	LeaseUntilUnixMilli       int64
+	Reacquired                bool
 }
 
 type SelectedPart struct {
@@ -235,7 +238,7 @@ if current then
 	  local nowms = tonumber(now[1]) * 1000 + math.floor(tonumber(now[2]) / 1000)
 	  if not decoded.lease_until_ms or tonumber(decoded.lease_until_ms) > nowms then return {4} end
 	end
-  if status == 'committed' then return {5, etag} end
+	if status == 'committed' then return {5, etag, decoded.client_etag_sealed or ''} end
 end
 local revision = tonumber(redis.call('HGET', KEYS[1], 'revision') or '1') + 1
 local now = redis.call('TIME')
@@ -290,11 +293,11 @@ local token = decoded.token
 local status = decoded.status
 if claim ~= ARGV[2] or token ~= ARGV[3] then return 2 end
 if status == 'committed' then
-  if tonumber(decoded.plain_len) ~= tonumber(ARGV[4]) or decoded.etag ~= ARGV[5] or tonumber(decoded.enc_len) ~= tonumber(ARGV[6]) or tonumber(decoded.chunks) ~= tonumber(ARGV[7]) then return 2 end
+  if tonumber(decoded.plain_len) ~= tonumber(ARGV[4]) or decoded.etag ~= ARGV[5] or tonumber(decoded.enc_len) ~= tonumber(ARGV[6]) or tonumber(decoded.chunks) ~= tonumber(ARGV[7]) or (decoded.client_etag_sealed or '') ~= ARGV[11] then return 2 end
   return 1
 end
 if status ~= 'reserved' then return 2 end
-local value = cjson.encode({pn=tonumber(ARGV[1]), claim=ARGV[2], plain_len=tonumber(ARGV[4]), status='committed', token=ARGV[3], etag=ARGV[5], enc_len=tonumber(ARGV[6]), chunks=tonumber(ARGV[7])})
+local value = cjson.encode({pn=tonumber(ARGV[1]), claim=ARGV[2], plain_len=tonumber(ARGV[4]), status='committed', token=ARGV[3], etag=ARGV[5], enc_len=tonumber(ARGV[6]), chunks=tonumber(ARGV[7]), client_etag_sealed=ARGV[11]})
 local revision = tonumber(redis.call('HGET', KEYS[1], 'revision') or '1') + 1
 redis.call('HSET', KEYS[1], field, value, 'meta', ARGV[9], 'revision', revision)
 redis.call('EXPIRE', KEYS[1], ARGV[10])
@@ -873,7 +876,11 @@ func (s *ValkeyStateStore) ReservePart(ctx context.Context, uploadID string, par
 			if len(values) > 1 {
 				etag, _ = values[1].(string)
 			}
-			return Reservation{CommittedETag: etag, AlreadyDone: true}, nil
+			var sealed string
+			if len(values) > 2 {
+				sealed, _ = values[2].(string)
+			}
+			return Reservation{CommittedETag: etag, CommittedClientETagSealed: sealed, AlreadyDone: true}, nil
 		case 6:
 			if len(values) < 2 {
 				return Reservation{}, fmt.Errorf("mpu: malformed reserve revision")
@@ -963,7 +970,7 @@ func (s *ValkeyStateStore) CommitPart(ctx context.Context, uploadID string, part
 		if err != nil {
 			return err
 		}
-		result, err := runCommitPart(ctx, s.client, []string{uploadKey(uploadID)}, part.PartNumber, part.Claim, part.Token, part.PlainLen, part.ETag, part.EncLen, part.ChunkCount, state.Revision, meta, int(s.ttl/time.Second))
+		result, err := runCommitPart(ctx, s.client, []string{uploadKey(uploadID)}, part.PartNumber, part.Claim, part.Token, part.PlainLen, part.ETag, part.EncLen, part.ChunkCount, state.Revision, meta, int(s.ttl/time.Second), part.ClientETagSealed)
 		if err != nil {
 			return wrapRedisErr(err)
 		}

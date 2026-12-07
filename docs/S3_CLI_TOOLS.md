@@ -606,10 +606,19 @@ access.
 
 ### What the ETag tells you
 
-The ETag returned by the gateway for an encrypted object is an HMAC of the
-ciphertext — it will differ from the MD5 of the plaintext. This is expected
-and correct behaviour. Do not use ETag equality between gateway and backend
-to validate encryption; use the `s3eg-cli inspect` sub-command instead.
+In non-FIPS builds, encrypted non-SSE-C PUT and encrypted multipart part
+responses use the plaintext MD5 for compatibility with clients such as s3cmd.
+Encrypted multipart ListParts returns the corresponding part tags. Completion,
+object listing and, when no original tag was recorded, GET/HEAD use backend
+ETags; consequently a streaming PUT's response can differ from a later HEAD.
+SSE-C uses the backend ETag. FIPS builds use backend PUT and newly uploaded
+part ETags, so s3cmd's upload ETag check can fail in that profile. An existing
+part keeps its original client ETag even if processed by a different build.
+
+Plaintext MD5 reveals equality and can enable guessing of predictable content
+to recipients of these responses. It is not a security or integrity guarantee.
+Do not use ETag equality between gateway and backend to validate encryption;
+use the `s3eg-cli inspect` sub-command instead.
 
 ---
 
