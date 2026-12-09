@@ -103,6 +103,7 @@ github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx5
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/go-gremlins/gremlins v0.7.0 h1:jME6atLYts0pLZ7Jb7Xs/NLi1Qg01AGibnQw96lFpK4=
 github.com/go-gremlins/gremlins v0.7.0/go.mod h1:69RLrGbGibaJsIpBMHFFZFuoyfcfqwGYL6RXAlFDGFU=
+github.com/go-gremlins/gremlins v0.8.0/go.mod h1:55CH7TxLyG0Rg6cIi9xAjn5Ozh2tkNiZcbvyi634KbM=
 github.com/go-jose/go-jose/v4 v4.1.6 h1:sNRkftxFJxwsILiQukqp5z83QBSmntVwmgRY7AqBDO4=
 github.com/go-jose/go-jose/v4 v4.1.6/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=
