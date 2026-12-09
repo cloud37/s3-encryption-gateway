@@ -28,23 +28,30 @@ This chart is available at: **https://cloud37.github.io/s3-encryption-gateway**
 ### OCI registry (GHCR)
 
 Signed OCI releases are published at `ghcr.io/cloud37/s3-encryption-gateway-helm`.
-`0.13.0-rc4` is a release candidate for isolated validation only; do not use it
-for production workloads. Use the latest stable chart for production.
+`0.13.0-rc5` is a release candidate for isolated validation only; do not use it
+for production workloads. Use the latest stable chart for production. The chart
+and image must be published and verified before installing this candidate.
 **Known SeaweedFS limitation:** Listings of objects with version histories can
 silently omit keys (confirmed with SeaweedFS 4.52–4.54). Do not use affected
-listings for delete-enabled sync or completeness-critical migrations. RC4 retains
+listings for delete-enabled sync or completeness-critical migrations. RC5 retains
 the fix for the separate GH-410 gateway pagination defect, not this upstream behavior; no
 runtime feature gate prevents affected requests.
-**MPU key lifecycle (GH-438):** New manifests use KeyManager-wrapped sealing keys.
-Keep the original password/key-file for historical manifests; no automatic
-migration is included. Older releases cannot read the new v3 seals: upgrade
-readers before writers and do not roll back after new writes without a verified
-recovery plan. Password-only KeyManagers and startup still require a password.
+**MPU key lifecycle (GH-438):** When a KeyManager is configured, new manifests
+use KeyManager-wrapped sealing keys. Keep the original password/key-file for
+historical manifests; no automatic migration is included. Releases before GH-438
+cannot read v3 seals; RC4 includes GH-438. Upgrade readers before writers and do
+not roll back after new writes without a verified recovery plan. Password-only
+KeyManagers and startup still require a password.
+**GH-454 rollout:** Drain encrypted multipart traffic, upgrade all replicas,
+then resume. Drain uploads containing new part records before rolling back to
+older gateways. FIPS upload ETags remain backend-defined, so s3cmd's MD5 check
+may fail. See [migration](https://github.com/cloud37/s3-encryption-gateway/blob/main/docs/MIGRATION.md#013-upgrade-notice).
+
 Install a specific chart version with:
 
 ```bash
 helm install my-gateway oci://ghcr.io/cloud37/s3-encryption-gateway-helm \
-  --version 0.13.0-rc4
+  --version 0.13.0-rc5
 ```
 
 For strongest artifact pinning, install by the immutable manifest digest:
@@ -627,7 +634,7 @@ Valkey instance above; no separate deployment. All fields use the
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `image.repository` | Container image repository | `cloud37io/s3-encryption-gateway` |
-| `image.tag` | Container image tag | `"0.13.0-rc4"` |
+| `image.tag` | Container image tag | `"0.13.0-rc5"` |
 | `image.pullPolicy` | Image pull policy | `IfNotPresent` |
 | `imagePullSecrets` | Image pull secrets | `[]` |
 | `nameOverride` | Override the chart name portion of resource names | `""` |
@@ -1345,9 +1352,11 @@ serviceAccount:
 
 ## Progressive Delivery
 
-The chart ships production-safe blue/green and canary deployment recipes for
-zero-downtime upgrades. See **[docs/OPS_DEPLOYMENT.md](../../docs/OPS_DEPLOYMENT.md)**
-for the complete runbook.
+The chart includes blue/green and canary topology examples, not a guarantee of
+zero-downtime upgrades. Review **[docs/OPS_DEPLOYMENT.md](../../docs/OPS_DEPLOYMENT.md)**
+and the [migration prerequisites](../../docs/MIGRATION.md#013-upgrade-notice)
+before applying them. In particular, GH-454 requires an encrypted multipart drain
+across the mixed-version upgrade and rollback boundary.
 
 ### Key points
 
@@ -1373,7 +1382,7 @@ helm install gw-blue . \
 
 # Green side (new version):
 helm install gw-green . \
-  --set image.tag=0.13.0-rc4 \
+  --set image.tag=0.13.0-rc5 \
   --values examples/values-green.yaml \
   --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
 
@@ -1468,7 +1477,7 @@ changes.
 
 5. **TLS**: Enable TLS on the gateway listener (`config.tls.enabled`) and use cert-manager for automatic certificate rotation.
 
-6. **FIPS**: Use `image.tag: 0.13.0-rc4-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
+6. **FIPS**: Use `image.tag: 0.13.0-rc5-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
 
 ## Troubleshooting
 
