@@ -14,6 +14,11 @@
 > for the post-upgrade traffic shift or for changes that do not alter the
 > encrypted-MPU writer protocol.
 
+> **GH-454 multipart state warning:** Drain encrypted multipart traffic before
+> upgrading to RC5, upgrade all replicas, then resume. Before rollback to older
+> gateways, drain uploads with new part records. Mixed-version traffic cannot
+> safely translate new client ETags. See [migration](MIGRATION.md#013-upgrade-notice).
+
 ---
 
 ## Table of Contents

@@ -21,12 +21,25 @@ publication until the checks below have been reviewed for the final merged commi
 
 ## Pre-Release Checklist
 
+### 0.13.0-rc5 preparation (2026-12-08)
+
+This prepares a non-production candidate, not final 0.13.0 or publication.
+It adds GH-454 to the prepared release scope. Local source-tree checks covered
+the s3cmd and AWS CLI paths and multipart safety on MinIO, Garage, RustFS and
+SeaweedFS; FIPS checks covered MinIO with s3cmd cases skipped. These are not
+rebuilt-image, full-provider-matrix, requester, or release-acceptance evidence.
+Drain encrypted multipart traffic across the GH-454 upgrade/rollback boundary;
+see [migration](MIGRATION.md#013-upgrade-notice). Preserve the GH-438 key-retention
+and reader-first rollout requirements, strict-read migration guidance, the
+SeaweedFS listing warning, and the scoped GH-353 provider exclusions. Review the
+final commit, CI, release images, scans, SBOM and signatures before publication.
+
 ### RC4 preparation (2026-11-30)
 
 `0.13.0-rc4` includes GH-438 KeyManager-wrapped MPU manifest seals and the
 source-derived gosec inventory correction. Historical password-sealed manifests
 are not automatically migrated: retain their original password/key-file and
-required KEKs. Older releases cannot read v3 manifest seals; reader-first rollout
+required KEKs. Releases before GH-438 cannot read v3 manifest seals; reader-first rollout
 and a verified rollback/recovery plan are required before new writes.
 Password-optional startup and dedicated manifest-only migration tooling are not
 included. The RC3 provider limitations below remain applicable to RC4.

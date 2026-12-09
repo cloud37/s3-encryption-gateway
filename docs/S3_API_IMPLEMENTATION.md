@@ -11,19 +11,19 @@ existing destination path encrypts it. The existing destination-only
 UploadPartCopy plaintext mismatch still returns 500 when the destination MPU
 is not encrypted.
 
-**Latest stable baseline: v0.12.3. Candidate review: November 30, 2026.**
+**Latest stable baseline: v0.12.3. RC5 candidate preparation: December 8, 2026.**
 
-The inventory and released-behavior tables describe stable v0.12.3. The
-`0.13.0-rc4` candidate retains the RC3 feature scope, including gateway-managed
-CORS (GH-322), signed Content-Length recovery (GH-356), and signed browser POST
-(GH-353), the GH-410 filtered-listing and GH-409 range-read fixes, and adds
-KeyManager-wrapped MPU manifest seals (GH-438). Historical manifests still require
-their original password; older releases cannot read the new v3 seals. Independent
-GH-353 isolated-tree verification passed; it is not combined-main runtime
-acceptance. Candidate contracts are identified separately below; none is
-available in the v0.12.3 image.
+The inventory describes the v0.12.3 baseline and separately identified candidate
+contracts. The `0.13.0-rc5` candidate includes GH-454 upload ETag compatibility
+and retains the RC4 scope: gateway-managed CORS (GH-322), signed Content-Length
+recovery (GH-356), signed browser POST (GH-353), filtered-listing and range-read
+fixes (GH-410 and GH-409), and KeyManager-wrapped MPU manifest seals (GH-438).
+Historical manifests still require their original password; releases before
+GH-438 cannot read new v3 seals. Independent GH-353 isolated-tree verification is
+not combined-main runtime acceptance. Candidate contracts are not available in
+the v0.12.3 image; validate RC5 in an isolated, non-production environment.
 
-**RC4 known limitation:** SeaweedFS listings of objects with version histories
+**RC5 known limitation:** SeaweedFS listings of objects with version histories
 can silently omit keys. This upstream defect is separate from the GH-410 gateway
 fix; no runtime feature gate prevents affected requests. Do not use affected
 listings for delete-enabled sync or completeness-critical migration. See the

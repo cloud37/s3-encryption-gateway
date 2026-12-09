@@ -13,6 +13,7 @@ re-encryption, and controlled recovery. Key source/rotation setup lives in
 
 ## Contents
 
+- [0.13 upgrade notice](#013-upgrade-notice)
 - [0.12 coordinated upgrade](#012-upgrade-notice-including-0123)
 - [Location binding](#object-location-binding)
 - [Controlled recovery and re-encryption](#supported-re-encryption-patterns)
@@ -23,6 +24,28 @@ re-encryption, and controlled recovery. Key source/rotation setup lives in
 
 **Never use an in-place no-op sync as proof of re-encryption.** Preserve original
 bytes, complete metadata, manifests, and keys before any recovery procedure.
+
+## 0.13 upgrade notice
+
+The `0.13.0-rc5` candidate includes the GH-454 multipart client-tag change.
+Drain encrypted multipart traffic, upgrade every replica before resuming it,
+and drain uploads with new part records before rolling back to older gateways.
+Existing parts keep their original tags; mixed old/new replicas cannot safely
+translate new client tags. See [multipart ETag behavior](S3_API_IMPLEMENTATION.md#writes-copies-and-multipart-options).
+
+The 0.13 release line introduces KeyManager-wrapped MPU manifest seals (GH-438).
+Retain original passwords/key-files and required KEKs for historical manifests;
+they are not automatically migrated. Upgrade all readers before new-format writes:
+releases predating GH-438, including 0.13.0-rc3 and earlier, cannot read v3 seals.
+0.13.0-rc4 includes GH-438, but still requires its own key and deployment checks.
+Do not roll back after such writes without a
+verified recovery plan. Startup and password-only KeyManagers still require a
+password. See [key retention](KMS_COMPATIBILITY.md#dual-read-window-and-key-rotation).
+
+`require_encryption: true` now also denies existing plaintext read and copy
+sources, including under previously enabled policies. Inventory and migrate
+plaintext before enabling or upgrading; see [strict read migration](DEPLOYMENT.md#strict-read-migration-gh-380).
+Upgrades from before 0.12.0-rc1 must also follow the coordinated procedure below.
 
 ## 0.12 upgrade notice (including 0.12.3)
 

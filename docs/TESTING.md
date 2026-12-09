@@ -94,6 +94,19 @@ remains blocked by an existing copy-lock warning in
 `test/conformance/literal_rejection_helper_test.go:62`. This is focused local
 GH-438 evidence, not a full-suite or published-image acceptance result.
 
+## GH-454 upload ETag validation
+
+On 2026-12-07 the current-source gateway passed the five focused GH-454
+conformance cases on local MinIO, Garage, RustFS and SeaweedFS, including real
+s3cmd single and encrypted multipart uploads and an AWS CLI multipart control.
+Selected encrypted multipart retry, replacement, completion, copy and mode
+persistence checks also passed on all four providers. RustFS first returned 503
+during fixture bucket creation, before the tests ran; its retry passed. Focused
+FIPS tests and MinIO FIPS conformance passed, with the s3cmd cases skipped
+because FIPS retains backend ETags. The full Go suite, targeted race tests and
+high-severity gosec scan also passed at the fix. These are source-tree results,
+not full provider-matrix or rebuilt RC5 artifact acceptance.
+
 ## GH-353 POST acceptance contract
 
 ### RC2 dependency remediation — 2026-11-10
