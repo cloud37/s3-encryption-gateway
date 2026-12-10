@@ -16,7 +16,7 @@ require (
 	github.com/aws/smithy-go v1.29.0
 	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/fsnotify/fsnotify v1.10.1
-	github.com/go-gremlins/gremlins v0.7.0
+	github.com/go-gremlins/gremlins v0.8.0
 	github.com/gorilla/mux v1.8.1
 	github.com/minio/crc64nvme v1.1.1
 	github.com/minio/minio-go/v7 v7.4.1
