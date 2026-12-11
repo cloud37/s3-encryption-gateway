@@ -21,7 +21,7 @@ publication until the checks below have been reviewed for the final merged commi
 
 ## Pre-Release Checklist
 
-### 0.13.0-rc5 preparation (2026-12-08)
+### Historical 0.13.0-rc5 preparation (2026-12-08)
 
 This prepares a non-production candidate, not final 0.13.0 or publication.
 It adds GH-454 to the prepared release scope. Local source-tree checks covered

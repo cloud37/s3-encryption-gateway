@@ -1,6 +1,6 @@
 # Operations Runbook and Admin API
 
-**Baseline: v0.13.0-rc5 candidate**; final 0.13.0 is not yet released. Use this guide for recovery, state/key operations, incidents,
+**Baseline: v0.13.0.** Use this guide for recovery, state/key operations, incidents,
 and the admin HTTP reference. Runtime setup: [deployment](DEPLOYMENT.md); key
 provider/rotation: [key management](KMS_COMPATIBILITY.md); dashboards/profiling:
 [observability](OBSERVABILITY.md); upgrades: [migration](MIGRATION.md).

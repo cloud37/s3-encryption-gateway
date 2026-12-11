@@ -28,7 +28,7 @@ bytes, complete metadata, manifests, and keys before any recovery procedure.
 
 ## 0.13 upgrade notice
 
-The `0.13.0-rc5` candidate includes the GH-454 multipart client-tag change.
+The `0.13.0` release includes the GH-454 multipart client-tag change.
 Drain encrypted multipart traffic, upgrade every replica before resuming it,
 and drain uploads with new part records before rolling back to older gateways.
 Existing parts keep their original tags; mixed old/new replicas cannot safely

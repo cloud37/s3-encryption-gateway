@@ -14,7 +14,7 @@ identity across HEAD and GET.
 This guide owns the encryption/metadata contract and FIPS build profile. For
 operator key setup use [key management](KMS_COMPATIBILITY.md); for API options
 use [S3 compatibility](S3_API_IMPLEMENTATION.md); for upgrades/recovery use
-[migration](MIGRATION.md). **Baseline: v0.13.0-rc5 candidate**; final 0.13.0 is not yet released.
+[migration](MIGRATION.md). **Baseline: v0.13.0.**
 
 ## Contents
 

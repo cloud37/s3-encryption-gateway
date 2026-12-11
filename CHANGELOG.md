@@ -6,6 +6,66 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-11
+
+This release carries forward the changes in 0.13.0-rc1 through rc5. Review the
+upgrade and provider limitations below before deploying; release artifacts must
+be published and verified independently.
+
+### Added
+
+- **Gateway-managed bucket CORS (GH-322):** Optional shared-Valkey authority for
+  preflight and gateway responses. Persistent storage and tested backup/restore
+  are required in gateway mode; passthrough remains the default.
+- **Signed browser POST (GH-353):** Bounded SigV4 form uploads, configured
+  session credentials and backend SSE options through the normal gateway write
+  path. Supported fields and providers are limited as documented.
+
+### Fixed and changed
+
+- **s3cmd upload ETags (GH-454):** Non-FIPS encrypted non-SSE-C PUT and new
+  encrypted multipart part responses return plaintext MD5. Completion validates
+  client tags and retains backend tags; existing part tags and immutable retry
+  protection are preserved.
+- Recover signed zero Content-Length behind compatible proxies (GH-356), enforce
+  `require_encryption` on plaintext read and copy sources (GH-380), correct
+  filtered-listing pagination (GH-410), and optimize verified chunked range
+  reads (GH-409).
+- Seal new MPU manifests with KeyManager-wrapped keys while preserving historical
+  password-sealed readers (GH-438); consolidate operational and S3 compatibility
+  documentation (GH-357).
+- Update security dependencies, tooling and provider fixtures. Since RC5, Go was
+  updated to 1.27.5, AWS SDK Go v2 S3 to v1.118.1, KMIP to v0.10.0, AWS CLI to
+  v2.43.7, boto3 to v1.44.23 and the SeaweedFS test fixture to v4.57.
+
+### Upgrade and limitations
+
+- **GH-454 multipart rollout:** Drain encrypted multipart traffic, upgrade every
+  replica, then resume. Before rollback to older gateways, drain uploads with new
+  part records. See [migration](https://github.com/cloud37/s3-encryption-gateway/blob/main/docs/MIGRATION.md#013-upgrade-notice).
+- **ETags:** Plaintext MD5 reveals equality and can enable guessing of predictable
+  content; it is not an integrity guarantee. Streaming PUT response tags can
+  differ from later GET/HEAD tags. SSE-C and new FIPS uploads use backend tags;
+  s3cmd's MD5 check can fail in FIPS builds.
+- **MPU key retention and rollback (GH-438):** Retain original passwords,
+  key-files, required KEKs and companion manifests; historical seals are not
+  automatically migrated. Readers before GH-438, including RC3 and earlier,
+  cannot read v3 seals. Upgrade all readers before new-format writes and have a
+  verified recovery plan before rollback. Startup and password-only KeyManagers
+  still require a password.
+- **Strict reads:** `require_encryption: true` also denies existing plaintext
+  reads and copy sources, including under existing policies. Inventory and
+  migrate them before enabling or upgrading. Earlier coordinated-upgrade and
+  writable-spool requirements remain applicable.
+- **Providers and validation:** SeaweedFS versioned listings can silently omit
+  keys; do not use affected listings for delete-enabled sync, backup inventory or
+  completeness-critical migrations. Complete GH-353 browser POST remains
+  unsupported on RustFS and SeaweedFS. Validate the intended browser, client and
+  provider; skipped scenarios are not passes. The GH-410 reporter verified RC3
+  on one OpenStack Swift environment, not all Swift deployments.
+- **HTTP/2 throughput (GH-462):** Some backends may show slow uploads over
+  HTTP/2; assess the issue and any workaround for the deployment.
+
 ## [0.13.0-rc5] — 2026-12-08
 
 ### Release candidate: validate before production use

@@ -40,18 +40,18 @@ The S3 Encryption Gateway is a transparent HTTP proxy that sits between your app
 
 ## S3 Compatibility and Limitations
 
-> **0.13.0-rc5 candidate:** Adds s3cmd upload ETag compatibility (GH-454),
+> **0.13.0:** Adds s3cmd upload ETag compatibility (GH-454),
 > retains KeyManager-wrapped MPU manifest seals (GH-438),
 > the GH-410 filtered-listing pagination fix,
 > GH-409 chunked range-read optimization, gateway-managed CORS (GH-322), signed
 > browser POST (GH-353), signed Content-Length recovery (GH-356), and strict
 > encrypted-source reads (GH-380). Check the provider-specific limitations below
 > and validate the intended client/provider combination in an isolated,
-> non-production environment. Final 0.13.0 is not yet released.
+> non-production environment before deployment.
 >
 > **Known SeaweedFS limitation:** Listings of objects with version histories can
 > silently omit keys. Do not use affected listings for delete-enabled sync or
-> completeness-critical migration. RC5 does not fix the upstream defect or block
+> completeness-critical migration. 0.13.0 does not fix the upstream defect or block
 > affected requests. See the [scope and warning](docs/S3_API_IMPLEMENTATION.md#seaweedfs-versioned-listing-limitation).
 
 See the single [S3 compatibility reference](docs/S3_API_IMPLEMENTATION.md):
@@ -65,7 +65,7 @@ migration, operations, and contribution guidance.
 > Backend CORS alone is insufficient for encrypted paths: preflight is forwarded,
 > but gateway-generated responses lack the required CORS headers. Gateway-managed
 > preflight and response headers were not available in v0.12.3; they are included
-> in the 0.13.0-rc5 candidate ([#322](https://github.com/cloud37/s3-encryption-gateway/issues/322)).
+> in 0.13.0 ([#322](https://github.com/cloud37/s3-encryption-gateway/issues/322)).
 
 **Provider validation:** Test against the intended browser/client and provider.
 See the [evidence scope](docs/TESTING.md#gh-353-post-acceptance-contract),
@@ -74,17 +74,17 @@ See the [evidence scope](docs/TESTING.md#gh-353-post-acceptance-contract),
 and [signed-length contract](docs/S3_API_IMPLEMENTATION.md#sigv4-signed-content-length-gh-356),
 plus the [POST contract](docs/S3_API_IMPLEMENTATION.md#browser-post-object-gh-353).
 
-> **Strict-read migration (GH-380, included in 0.13.0-rc5):**
+> **Strict-read migration (GH-380, included in 0.13.0):**
 > `require_encryption: true` denies plaintext reads and copy sources, including
 > objects already present in protected buckets. Migrate before enabling it; see
 > [migration guidance](docs/DEPLOYMENT.md#strict-read-migration-gh-380) and the
 > [encryption design](docs/ENCRYPTION_DESIGN.md#strict-object-reads-gh-380).
 
-> **MPU key retention and rollback (GH-438):** RC5 removes the gateway-password
+> **MPU key retention and rollback (GH-438):** 0.13.0 removes the gateway-password
 > dependency from new externally KEK-wrapped manifest seals, not existing data.
 > Retain the original password/key-file for historical manifests. Older releases
 > cannot read new v3 seals; upgrade readers before writers and plan rollback
-> accordingly. See [upgrade notes](CHANGELOG.md#0130-rc5--2026-12-08).
+> accordingly. See [upgrade notes](CHANGELOG.md#0130--2026-12-11).
 
 > **GH-454 rollout:** Drain encrypted multipart traffic, upgrade all replicas,
 > then resume; drain uploads with new part records before rollback to older
@@ -360,7 +360,7 @@ When `valkey.enabled=true`, the deployment template auto-wires `VALKEY_ADDR` to 
 
 #### Browser uploads with gateway-managed CORS
 
-**0.13.0-rc5 candidate (GH-322):** Opt-in `cors.mode: gateway` owns preflight and actual
+**0.13.0 (GH-322):** Opt-in `cors.mode: gateway` owns preflight and actual
 response headers; default passthrough is unchanged. Shared Valkey becomes durable
 policy: retained-storage persistence and independently tested backup/restore are
 required, and API edits are not recreated from config. Configure explicit origins,
@@ -371,7 +371,7 @@ and [data-loss/fallback recovery procedure](docs/RUNBOOK.md#gateway-cors-valkey-
 
 #### Signed browser form uploads (GH-353)
 
-**0.13.0-rc5 candidate; see the [verification scope](docs/TESTING.md#gh-353-post-acceptance-contract).** `POST
+**0.13.0; see the [verification scope](docs/TESTING.md#gh-353-post-acceptance-contract).** `POST
 /bucket` accepts a SigV4 presigned POST policy as `multipart/form-data` and writes
 through the gateway's normal authorization, encryption, metadata and backend
 path. POST policy authentication is SigV4-only (not SigV2). It is a single-file
@@ -763,7 +763,7 @@ docker run -p 8080:8080 \
   -e SELF_CONTAINED_AES_KEYS="1=base64:pmW3QqWUWCvjYpcsW1ypkUMPuzdF2w5LfR3ligYtK/o=" \
   -e GW_CRED_0_ACCESS_KEY="gateway-access-key" \
   -e GW_CRED_0_SECRET_KEY="gateway-secret-key" \
-  cloud37io/s3-encryption-gateway:0.13.0-rc5
+  cloud37io/s3-encryption-gateway:0.13.0
 ```
 
 > **Replace the example KEK.** The value shown in `SELF_CONTAINED_AES_KEYS` is a documentation placeholder — generate your own with `openssl rand -base64 32` and keep it in a secrets manager. Anyone with this key can decrypt your objects.
@@ -783,7 +783,7 @@ docker run -p 8080:8080 \
   -e ENCRYPTION_PASSWORD="your-password" \
   -e GW_CRED_0_ACCESS_KEY="gateway-access-key" \
   -e GW_CRED_0_SECRET_KEY="gateway-secret-key" \
-  cloud37io/s3-encryption-gateway:0.13.0-rc5
+  cloud37io/s3-encryption-gateway:0.13.0
 ```
 
 Runs PBKDF2-SHA256 600k on every request. No key infrastructure needed — just a single password — but throughput is **50× lower** than envelope encryption.
@@ -885,7 +885,7 @@ docker run -p 8080:8080 --network s3gw-net \
   -e SELF_CONTAINED_AES_KEYS="1=base64:pmW3QqWUWCvjYpcsW1ypkUMPuzdF2w5LfR3ligYtK/o=" \
   -e GW_CRED_0_ACCESS_KEY="gw-access-key" \
   -e GW_CRED_0_SECRET_KEY="gw-secret-key" \
-  cloud37io/s3-encryption-gateway:0.13.0-rc5
+  cloud37io/s3-encryption-gateway:0.13.0
 ```
 
 ### Docker Compose
@@ -914,7 +914,7 @@ go build -o bin/s3-encryption-gateway ./cmd/server
 
 ## Configuration
 
-In **0.13.0-rc5**, gateway-managed CORS is opt-in; use one shared Valkey for every replica and
+In **0.13.0**, gateway-managed CORS is opt-in; use one shared Valkey for every replica and
 roll replicas to gateway mode together. Its keys are durable policy, not
 disposable per-upload state. Persistence on retained storage plus an independent
 tested backup/restore is required before enabling the mode. Empty-store recovery
@@ -1217,7 +1217,7 @@ Using a backend not listed here? [Open an issue](https://github.com/cloud37/s3-e
 
 ## Roadmap
 
-### Included in the 0.13.0-rc5 candidate
+### Included in 0.13.0
 
 - **Gateway-managed CORS** — opt-in; [#322](https://github.com/cloud37/s3-encryption-gateway/issues/322)
 - **Browser POST Object** — bounded provider-dependent subset; [#353](https://github.com/cloud37/s3-encryption-gateway/issues/353), uses the single #322 CORS authority for browser compatibility

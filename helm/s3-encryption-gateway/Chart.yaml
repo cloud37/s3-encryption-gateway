@@ -16,16 +16,16 @@ type: application
 annotations:
   artifacthub.io/category: security
   artifacthub.io/license: MIT
-  artifacthub.io/prerelease: "true"
+  artifacthub.io/prerelease: "false"
   artifacthub.io/signKey: |
     fingerprint: keyless
     url: https://github.com/cloud37/s3-encryption-gateway
   artifacthub.io/images: |
     - name: s3-encryption-gateway
-      image: docker.io/cloud37io/s3-encryption-gateway:0.13.0-rc5
+      image: docker.io/cloud37io/s3-encryption-gateway:0.13.0
       whitelisted: true
     - name: s3-encryption-gateway-fips
-      image: docker.io/cloud37io/s3-encryption-gateway:0.13.0-rc5-fips
+      image: docker.io/cloud37io/s3-encryption-gateway:0.13.0-fips
       whitelisted: true
   artifacthub.io/changes: |
     - kind: fixed
@@ -53,12 +53,12 @@ annotations:
     - kind: changed
       description: Consolidate reader guides and publish expanded release-scoped S3 compatibility and authorization documentation (GH-357)
     - kind: changed
-      description: Update AWS SDK, telemetry, crypto, Valkey chart and provider test fixtures since RC4
+      description: Update Go, AWS SDK, KMIP, telemetry, crypto, Valkey chart and provider test fixtures
     - kind: security
-      description: Update go-jose to v4.1.6 and golang.org/x/net to v0.63.0 to address HIGH Trivy findings (CVE-2026-116587, CVE-2026-78661)
+      description: Update go-jose and golang.org/x/net to address HIGH Trivy findings (CVE-2026-116587, CVE-2026-78661)
   artifacthub.io/containsSecurityUpdates: "true"
-version: 0.13.0-rc5
-appVersion: "0.13.0-rc5"
+version: 0.13.0
+appVersion: "0.13.0"
 dependencies:
   # Valkey subchart for encrypted multipart upload state (V0.6-SEC-3 / ADR-0009).
   # Enabled when `encryptMultipartUploads` is set on any bucket policy;

@@ -28,12 +28,11 @@ This chart is available at: **https://cloud37.github.io/s3-encryption-gateway**
 ### OCI registry (GHCR)
 
 Signed OCI releases are published at `ghcr.io/cloud37/s3-encryption-gateway-helm`.
-`0.13.0-rc5` is a release candidate prepared for isolated, non-production
-validation; final 0.13.0 is not yet released. The versioned chart and images
+This guide describes `0.13.0`. The versioned chart and images
 must be published and verified before the commands below can install them.
 **Known SeaweedFS limitation:** Listings of objects with version histories can
 silently omit keys (confirmed with SeaweedFS 4.52–4.54). Do not use affected
-listings for delete-enabled sync or completeness-critical migrations. RC5 retains
+listings for delete-enabled sync or completeness-critical migrations. 0.13.0 retains
 the fix for the separate GH-410 gateway pagination defect, not this upstream behavior; no
 runtime feature gate prevents affected requests.
 **MPU key lifecycle (GH-438):** When a KeyManager is configured, new manifests
@@ -47,7 +46,7 @@ Install a specific chart version with:
 
 ```bash
 helm install my-gateway oci://ghcr.io/cloud37/s3-encryption-gateway-helm \
-  --version 0.13.0-rc5
+  --version 0.13.0
 ```
 
 **GH-454 rollout:** Drain encrypted multipart traffic, upgrade all replicas,
@@ -485,9 +484,9 @@ Use the built-in Valkey subchart for development or point at an external cluster
 | `config.multipartState.valkey.insecureAllowPlaintext` | Allow plaintext Valkey (development only) | `""` |
 | `config.multipartState.valkey.ttlSeconds` | TTL for in-flight MPU state records in Valkey (default: `604800` = 7 days) | `""` |
 | `config.multipartState.valkey.stateV2Writer.enabled.value` | Enable the fixed `state-v2` encrypted-MPU writer capability required after the v0.12 rollout | `""` |
-| `config.multipartState.valkey.encryptionPassword` | Compatibility field; emits `VALKEY_ENCRYPTION_PASSWORD` and enables `VALKEY_ENCRYPT_STATE`. In 0.13.0-rc5 the server does not use that emitted password as the state encryption key; see note below. | `""` |
+| `config.multipartState.valkey.encryptionPassword` | Compatibility field; emits `VALKEY_ENCRYPTION_PASSWORD` and enables `VALKEY_ENCRYPT_STATE`. In 0.13.0 the server does not use that emitted password as the state encryption key; see note below. | `""` |
 
-> **0.13.0-rc5 state-key note:** New Valkey state uses a shared random DEK wrapped
+> **0.13.0 state-key note:** New Valkey state uses a shared random DEK wrapped
 > by the configured KeyManager (including the password-based manager). The chart
 > field above does not select this key. The server passes the main
 > `ENCRYPTION_PASSWORD` to the legacy state reader; it does not pass the value
@@ -643,7 +642,7 @@ Valkey instance above; no separate deployment. All fields use the
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `image.repository` | Container image repository | `cloud37io/s3-encryption-gateway` |
-| `image.tag` | Container image tag | `"0.13.0-rc5"` |
+| `image.tag` | Container image tag | `"0.13.0"` |
 | `image.pullPolicy` | Image pull policy | `IfNotPresent` |
 | `imagePullSecrets` | Image pull secrets | `[]` |
 | `nameOverride` | Override the chart name portion of resource names | `""` |
@@ -1400,7 +1399,7 @@ helm install gw-blue . \
 
 # Green side (new version):
 helm install gw-green . \
-  --set image.tag=0.13.0-rc5 \
+  --set image.tag=0.13.0 \
   --values examples/values-green.yaml \
   --values reviewed-operator-values.yaml
 
@@ -1492,7 +1491,7 @@ changes.
 
 5. **TLS**: Enable TLS on the gateway listener (`config.tls.enabled`) and use cert-manager for automatic certificate rotation.
 
-6. **FIPS**: Use `image.tag: 0.13.0-rc5-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
+6. **FIPS**: Use `image.tag: 0.13.0-fips` and the `values.fips.yaml` overlay for FIPS-140-compliant deployments (AES-256-GCM only; ChaCha20-Poly1305 excluded).
 
 ## Troubleshooting
 

@@ -3,8 +3,7 @@
 > **Single authoritative source for blue/green and canary deployments of
 > the S3 Encryption Gateway on Kubernetes.**
 >
-> Baseline: **0.13.0-rc5 candidate**, for non-production validation. The topology
-> examples originated in V0.6-OPS-1; final 0.13.0 is not yet released.
+> Baseline: **0.13.0**. The topology examples originated in V0.6-OPS-1.
 > See `docs/plans/V0.6-OPS-1-plan.md` for design rationale and references.
 
 > **0.12.0 upgrade warning:** The generic rolling, blue/green, and canary
@@ -25,8 +24,8 @@
 > scripts do not check format compatibility or make rollback safe.
 
 > **GH-454 multipart state warning:** Drain encrypted multipart traffic before
-> upgrading to RC5, upgrade all replicas, then resume. Before rollback to older
-> gateways, drain uploads with new part records. Mixed-version traffic cannot
+> upgrading across the GH-454 boundary, upgrade all replicas, then resume.
+> Before rollback to older gateways, drain uploads with new part records. Mixed-version traffic cannot
 > safely translate new client ETags. See [migration](MIGRATION.md#013-upgrade-notice).
 
 ---
@@ -244,7 +243,7 @@ helm install gw-green helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-green.yaml \
   --values reviewed-operator-values.yaml \
-  --set image.tag=0.13.0-rc5
+  --set image.tag=0.13.0
 ```
 
 **Step 6 — Key parity check**
@@ -337,7 +336,7 @@ helm uninstall gw-blue --namespace s3-gateway
 
 Before any changes, review migration and reader compatibility. Preserve the
 stable release's image, secrets, policies and other values in a complete reviewed
-overlay; the chart below otherwise defaults to the candidate 0.13.0-rc5 image. Confirm
+overlay; the chart below otherwise defaults to the 0.13.0 image. Confirm
 the rendered result before applying. Then update the stable release if needed:
 
 ```bash
@@ -354,7 +353,7 @@ helm install gw-canary helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-canary-canary.yaml \
   --values reviewed-canary-values.yaml \
-  --set image.tag=0.13.0-rc5
+  --set image.tag=0.13.0
 ```
 
 **Step 3 — Apply the operator-owned Traefik manifests**
@@ -418,7 +417,7 @@ After `promote.sh 100` and a final soak:
      --namespace s3-gateway \
      --values helm/s3-encryption-gateway/examples/values-canary-stable.yaml \
      --values reviewed-stable-values.yaml \
-     --set image.tag=0.13.0-rc5
+     --set image.tag=0.13.0
    ```
 2. Update `docs/examples/canary/traefikservice.yaml` weights back to 100/0
    (stable=100, canary=0) and apply.
@@ -826,7 +825,7 @@ the order shown — later overlays take precedence over earlier ones.
 | `values.yaml` | Always — base defaults | Single-replica, info log, TLS off | HPA, PDB, NetworkPolicy, ServiceMonitor |
 | `values.prod.yaml` | Production clusters | 3-replica HA floor, HPA (3–20), PDB (minAvailable: 2), NetworkPolicy, ServiceMonitor, TLS via cert-manager, audit, rate-limit, preStop hook | — |
 | `values.dev.yaml` | Local kind/minikube | Debug log, audit logging, in-cluster Valkey subchart | HPA, PDB, NetworkPolicy, ServiceMonitor |
-| `values.fips.yaml` | FIPS 140-3 regulated environments | FIPS image tag (`0.13.0-rc5-fips`), runtime environment and compliance pod annotations | — |
+| `values.fips.yaml` | FIPS 140-3 regulated environments | FIPS image tag (`0.13.0-fips`), runtime environment and compliance pod annotations | — |
 
 **Composition order examples:**
 

@@ -11,9 +11,9 @@ existing destination path encrypts it. The existing destination-only
 UploadPartCopy plaintext mismatch still returns 500 when the destination MPU
 is not encrypted.
 
-**Candidate baseline: v0.13.0-rc5. Review: December 8, 2026.** Final 0.13.0 is not yet released; candidate use is for isolated non-production validation.
+**Baseline: v0.13.0. Review: December 11, 2026.**
 
-The behavior descriptions cover the `0.13.0-rc5` candidate, including GH-454
+The behavior descriptions cover `0.13.0`, including GH-454
 upload ETag compatibility, gateway-managed
 CORS (GH-322), signed Content-Length recovery (GH-356), and signed browser POST
 (GH-353), the GH-410 filtered-listing and GH-409 range-read fixes, and
@@ -24,8 +24,6 @@ GH-353 isolated-tree verification passed; that historical result is not evidence
 of combined-main runtime acceptance. These contracts are not available in the
 v0.12.3 image. Validate
 the intended client and provider; historical evidence does not certify all workflows.
-References below to the 0.13.0 line describe the candidate baseline, not a
-claim that final 0.13.0 has been published.
 
 **Known limitation:** SeaweedFS listings of objects with version histories
 can silently omit keys. This upstream defect is separate from the GH-410 gateway
@@ -64,7 +62,7 @@ feature parity. Start with the summary below before migrating an application.
 
 **Supported** means an implemented subset with the notes below, not every AWS
 option or every client workflow. **Planned** is accepted work not included in
-0.13.0-rc5. Candidate inclusion is not blanket provider or workflow certification.
+0.13.0. Inclusion is not blanket provider or workflow certification.
 **Not supported** explicitly marks absent behavior. Backend
 configuration passthrough cannot implement a missing provider feature.
 
@@ -102,7 +100,7 @@ reference; other guides link here rather than maintain parallel support matrices
   operation, subject to the listed subset and backend requirements. **Not supported**
   means no semantic implementation, even if its URL can match another operation's
   route. **Planned** means unavailable but accepted work has a tracking issue.
-- Supported rows describe the **v0.13.0-rc5 candidate baseline**. Earliest introduction was not audited for every row;
+- Supported rows describe the **v0.13.0 baseline**. Earliest introduction was not audited for every row;
   use the [changelog](../CHANGELOG.md) for release history. GH-338 proxy filtering
   requires v0.12.2; GH-345 presigned lifetime and GH-346 copy-source fixes require
   v0.12.3. Branch implementations are not released support.
