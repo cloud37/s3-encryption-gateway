@@ -17,7 +17,7 @@ require (
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/moby/moby/api v1.57.1
 	github.com/openbao/openbao/api/v2 v2.7.1
-	github.com/ovh/kmip-go v0.9.2
+	github.com/ovh/kmip-go v0.10.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/redis/go-redis/v9 v9.24.1
