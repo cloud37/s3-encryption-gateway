@@ -19,7 +19,8 @@
 # PRECONDITIONS (before cutover):
 #   - Both blue and green Deployments are Ready.
 #   - Both releases point at the same shared external Valkey cluster.
-#   - scripts/verify-key-parity.sh returns 0 (same active key version).
+#   - Keys, passwords, state and reader/rollback compatibility are manually
+#     verified as described in docs/OPS_DEPLOYMENT.md and docs/MIGRATION.md.
 #   - Green release has been smoke-tested via kubectl port-forward.
 #
 # See docs/OPS_DEPLOYMENT.md §3 for the complete procedure.

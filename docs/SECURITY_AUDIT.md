@@ -8,7 +8,7 @@ This document provides a comprehensive security analysis of the S3 Encryption Ga
 - [Security Hardening Guide](#security-hardening-guide)
 - [Security Audit Checklist](#security-audit-checklist)
 - [Penetration Testing Scenarios](#penetration-testing-scenarios)
-- [Compliance & Standards](#compliance--standards)
+- [Compliance Considerations](#compliance-considerations)
 
 ---
 

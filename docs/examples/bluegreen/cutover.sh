@@ -14,7 +14,9 @@
 # PREREQUISITES:
 #   - kubectl is installed and has write access to the Service.
 #   - Both Deployments are Ready (the script checks this).
-#   - scripts/verify-key-parity.sh returned 0.
+#   - Keys, passwords, state and reader compatibility were manually verified.
+#   - Before switching back, the destination can read all formats already written;
+#     see docs/MIGRATION.md. This script does not check format compatibility.
 #   - Green release was smoke-tested via kubectl port-forward.
 #
 # AFTER CUTOVER:
@@ -93,9 +95,9 @@ echo "    kubectl -n ${NAMESPACE} get endpointslices -l kubernetes.io/service-na
 echo "    — should show only ${NEW_TRACK} pod IPs within ~30 s."
 echo ""
 echo "  Prometheus SLI query (per-track):"
-echo "    histogram_quantile(0.99, rate(s3_gateway_request_duration_seconds_bucket{track=\"${NEW_TRACK}\"}[5m]))"
+echo "    histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{track=\"${NEW_TRACK}\"}[5m])))"
 echo ""
-echo "  Rollback if needed:"
+echo "  Rollback only if the destination can read all written formats and keys:"
 echo "    $0 ${ROLLBACK_TRACK}"
 echo ""
 echo "  After a clean soak window (≥ 15 min), retire the old colour:"

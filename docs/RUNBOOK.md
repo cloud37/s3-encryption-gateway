@@ -1,12 +1,12 @@
 # Operations Runbook and Admin API
 
-**Baseline: v0.12.3.** Use this guide for recovery, state/key operations, incidents,
+**Baseline: v0.13.0-rc5 candidate**; final 0.13.0 is not yet released. Use this guide for recovery, state/key operations, incidents,
 and the admin HTTP reference. Runtime setup: [deployment](DEPLOYMENT.md); key
 provider/rotation: [key management](KMS_COMPATIBILITY.md); dashboards/profiling:
 [observability](OBSERVABILITY.md); upgrades: [migration](MIGRATION.md).
 
-Gateway-managed CORS recovery below applies to the **0.13.0-rc2 candidate
-(GH-322)**; stable v0.12.3 does not include that mode.
+Gateway-managed CORS recovery below applies to **0.13.0 (GH-322)**;
+v0.12.3 does not include that mode.
 
 ## Contents
 
@@ -66,9 +66,15 @@ Valkey address/auth/TLS, and the state-v2 writer. Verify initialization/readines
 create/upload/retry/abort/complete, and the encrypted-state metrics. Inspect backend
 state only through authorized tooling; do not print keys or full sensitive records.
 
-The legacy `encryption_password_env`/HKDF material is read compatibility for old
-state, **not the new-state encryption authority**. New ciphertext depends on the
-wrapped state DEK. Keep its provider key/version in backup and retirement inventories.
+For legacy state the 0.13.0 server passes the main `encryption.password` to the
+HKDF reader. `multipart_state.valkey.encryption_password_env` is validated when
+set but is not passed as the runtime legacy-reader password; the Helm
+`encryptionPassword` field emits `VALKEY_ENCRYPTION_PASSWORD`, which the server
+does not use for that key. Do not rely on either setting to select a separate
+state password. Preserve historical credentials and verify legacy recovery before
+upgrading. New ciphertext depends on the wrapped state DEK, not a separately
+configured state password. Keep its provider key/version in backup and retirement
+inventories. See [deployment](DEPLOYMENT.md#multipart-upload-state-store-valkey).
 
 ### Legacy plaintext migration
 
@@ -270,7 +276,7 @@ new ones; do not assume the old encrypted MPU can resume from backend parts alon
 
 ### Gateway CORS Valkey data loss and recovery
 
-**0.13.0-rc2 candidate (GH-322):** Before enabling gateway mode, confirm retained-storage
+**0.13.0 (GH-322):** Before enabling gateway mode, confirm retained-storage
 persistence, an independent backup, and an exercised restore. A startup persistence
 warning/check does not establish backup health. CORS rules are durable Valkey policy
 without TTL, not disposable upload state, and are not recreated by config reload.

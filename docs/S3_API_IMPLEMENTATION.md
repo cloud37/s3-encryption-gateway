@@ -11,27 +11,31 @@ existing destination path encrypts it. The existing destination-only
 UploadPartCopy plaintext mismatch still returns 500 when the destination MPU
 is not encrypted.
 
-**Latest stable baseline: v0.12.3. RC5 candidate preparation: December 8, 2026.**
+**Candidate baseline: v0.13.0-rc5. Review: December 8, 2026.** Final 0.13.0 is not yet released; candidate use is for isolated non-production validation.
 
-The inventory describes the v0.12.3 baseline and separately identified candidate
-contracts. The `0.13.0-rc5` candidate includes GH-454 upload ETag compatibility
-and retains the RC4 scope: gateway-managed CORS (GH-322), signed Content-Length
-recovery (GH-356), signed browser POST (GH-353), filtered-listing and range-read
-fixes (GH-410 and GH-409), and KeyManager-wrapped MPU manifest seals (GH-438).
-Historical manifests still require their original password; releases before
-GH-438 cannot read new v3 seals. Independent GH-353 isolated-tree verification is
-not combined-main runtime acceptance. Candidate contracts are not available in
-the v0.12.3 image; validate RC5 in an isolated, non-production environment.
+The behavior descriptions cover the `0.13.0-rc5` candidate, including GH-454
+upload ETag compatibility, gateway-managed
+CORS (GH-322), signed Content-Length recovery (GH-356), and signed browser POST
+(GH-353), the GH-410 filtered-listing and GH-409 range-read fixes, and
+KeyManager-wrapped MPU manifest seals (GH-438). Historical manifests still require
+their original password; releases before GH-438 (including 0.13.0-rc3 and earlier)
+cannot read the new v3 seals. Independent
+GH-353 isolated-tree verification passed; that historical result is not evidence
+of combined-main runtime acceptance. These contracts are not available in the
+v0.12.3 image. Validate
+the intended client and provider; historical evidence does not certify all workflows.
+References below to the 0.13.0 line describe the candidate baseline, not a
+claim that final 0.13.0 has been published.
 
-**RC5 known limitation:** SeaweedFS listings of objects with version histories
+**Known limitation:** SeaweedFS listings of objects with version histories
 can silently omit keys. This upstream defect is separate from the GH-410 gateway
 fix; no runtime feature gate prevents affected requests. Do not use affected
 listings for delete-enabled sync or completeness-critical migration. See the
 [precise scope and validation exception](#seaweedfs-versioned-listing-limitation).
 
 This guide owns application compatibility, request/response options, SDK/backend
-evidence, and the explicit disposition for **all 112 operations in the pinned
-AWS SDK for Go v2 S3 module v1.114.9**, plus the four legacy lifecycle/notification
+evidence, and the disposition for **all 115 operations in the pinned
+AWS SDK for Go v2 S3 module v1.118.1**, plus the four legacy lifecycle/notification
 names in the [AWS S3 action index](https://docs.aws.amazon.com/AmazonS3/latest/API/API_Operations_Amazon_Simple_Storage_Service.html),
 HTML POST Object, and CORS OPTIONS. It is an inventory, not a claim of full S3
 feature parity. Start with the summary below before migrating an application.
@@ -45,9 +49,9 @@ feature parity. Start with the summary below before migrating an application.
 - [Unsupported SDK operations](#unsupported-sdk-operations)
 - [Legacy names and browser extensions](#legacy-names-and-browser-extensions)
 - [Addressing and authentication](#addressing-and-authentication)
-- [0.13.0-rc2 gateway-managed CORS](#gateway-managed-cors-gh-322)
-- [0.13.0-rc2 browser POST](#browser-post-object-gh-353)
-- [0.13.0-rc2 signed Content-Length recovery](#sigv4-signed-content-length-gh-356)
+- [Gateway-managed CORS](#gateway-managed-cors-gh-322)
+- [Browser POST](#browser-post-object-gh-353)
+- [Signed Content-Length recovery](#sigv4-signed-content-length-gh-356)
 - [Object reads and responses](#object-reads-and-responses)
 - [Listings and pagination](#listings-and-pagination)
 - [Writes, copies, and multipart options](#writes-copies-and-multipart-options)
@@ -60,9 +64,7 @@ feature parity. Start with the summary below before migrating an application.
 
 **Supported** means an implemented subset with the notes below, not every AWS
 option or every client workflow. **Planned** is accepted work not included in
-the candidate. **0.13.0-rc2 candidate** identifies code not present in stable
-v0.12.3; candidate inclusion is not a blanket runtime acceptance or
-production-readiness claim.
+0.13.0-rc5. Candidate inclusion is not blanket provider or workflow certification.
 **Not supported** explicitly marks absent behavior. Backend
 configuration passthrough cannot implement a missing provider feature.
 
@@ -72,20 +74,20 @@ configuration passthrough cannot implement a missing provider feature.
 | Range GET | Supported | Single plaintext range; optimized chunk/MPU paths and full-decrypt legacy fallback. No multiple-range or HEAD Range parity. |
 | CopyObject / UploadPartCopy | Supported | Source read and destination write scope; mediated encrypted copy. Encoded-source identity fixed in v0.12.3 ([#346](https://github.com/cloud37/s3-encryption-gateway/issues/346)). |
 | Encrypted multipart upload | Supported | Configured Valkey/key manager; 64 MiB default UploadPart cap. Immutable first-content claims; changed part replacement returns 409 OperationAborted. |
-| ListObjects v1/v2 | Supported subset | RC3 fixes GH-410 gateway refill/token loss; SeaweedFS versioned listings remain unsafe for completeness-critical use. Plaintext-size cache advisory, ETags backend-defined; see [limitations](#listings-and-pagination). |
+| ListObjects v1/v2 | Supported subset | 0.13.0 fixes GH-410 gateway refill/token loss; SeaweedFS versioned listings remain unsafe for completeness-critical use. Plaintext-size cache advisory, ETags backend-defined; see [limitations](#listings-and-pagination). |
 | ListParts | Supported | First backend page only; ignores pagination and emits IsTruncated=false. Not complete large-upload part inventory. |
 | SigV4 header/presigned GET/PUT | Supported | Gateway credentials. Signed expiry honored in v0.12.3 ([#345](https://github.com/cloud37/s3-encryption-gateway/issues/345)); 1–604800 seconds. |
 | SigV2 | Supported | Deprecated, disabled by default; explicit `AUTH_ALLOW_LEGACY_SIGNATURE_V2=true` temporary migration opt-in. |
-| POST Object form policies | 0.13.0-rc2 candidate (GH-353) | Bounded SigV4 bucket-path `multipart/form-data` subset; independent isolated-tree verification passed, combined-main provider/browser runtime acceptance remains pending. Separate from MPU; see [contract](#browser-post-object-gh-353). Not available in stable v0.12.3. |
-| Gateway-managed browser CORS | 0.13.0-rc2 candidate (GH-322, opt-in) | Not in stable v0.12.3. See [mode-dependent contract](#gateway-managed-cors-gh-322). Passthrough remains the default and does not guarantee gateway-generated response headers. |
+| POST Object form policies | Supported subset in 0.13.0 (GH-353) | Bounded SigV4 bucket-path `multipart/form-data` subset; see [contract](#browser-post-object-gh-353) and provider limitations. Separate from MPU; not in v0.12.3. |
+| Gateway-managed browser CORS | Supported in 0.13.0 (GH-322, opt-in) | Not in v0.12.3. See [mode-dependent contract](#gateway-managed-cors-gh-322). Passthrough remains the default and does not guarantee gateway-generated response headers. |
 | Bucket configuration / ACL / tagging / lifecycle | Supported | Registered backend-dependent subsets. Independent manage grant for bucket config mutation; object tagging does not imply bucket tagging. |
 | Create/DeleteBucket | Supported | Explicit create/delete grants; create also requires ALLOW_BUCKET_CREATION=true. |
 | Version-specific reads/deletes/copy sources | Supported | Backend versioning required; no ListObjectVersions or exhaustive historical MPU recovery guarantee. |
 | Explicit Object Lock / retention / hold APIs | Supported | Provider setup required. Inline PUT/initiation lock fields are not persisted; verify retention via explicit APIs/backend defaults. Bypass refused. |
-| Reverse proxies | Supported | Preserve signed Host/path/query/headers. Outbound filtering fixed in v0.12.2 ([#338](https://github.com/cloud37/s3-encryption-gateway/issues/338)); signed zero Content-Length recovery is included in 0.13.0-rc2 ([#356](https://github.com/cloud37/s3-encryption-gateway/issues/356)), not stable v0.12.3. |
+| Reverse proxies | Supported | Preserve signed Host/path/query/headers. Outbound filtering fixed in v0.12.2 ([#338](https://github.com/cloud37/s3-encryption-gateway/issues/338)); signed zero Content-Length recovery is included in 0.13.0 ([#356](https://github.com/cloud37/s3-encryption-gateway/issues/356)), not v0.12.3. |
 | Inbound virtual-host addressing / STS / S3 Express | Not supported | Use path-style gateway URLs; DNS/backend addressing flags do not add inbound host routing. |
 | Typed conditional object requests | Not supported | If-Match/If-None-Match and related conditions not enforced; not an atomic write-if-absent boundary. |
-| Per-upload backend SSE/storage-class fields | 0.13.0-rc2 candidate (GH-353) for typed PUT/POST options | Not in stable v0.12.3; POST field/provider limits are in [the GH-353 contract](#browser-post-object-gh-353). This does not imply copy/MPU mappings. |
+| Per-upload backend SSE/storage-class fields | Supported subset in 0.13.0 (GH-353) for typed PUT/POST options | Not in v0.12.3; POST field/provider limits are in [the GH-353 contract](#browser-post-object-gh-353). This does not imply copy/MPU mappings. |
 | GetObjectAttributes / plaintext checksum retrieval | Not supported | Upload integrity verification is not durable checksum-mode retrieval. |
 | SelectObjectContent / WriteGetObjectResponse | Not supported | SQL on gateway ciphertext/Object Lambda integration not implemented; explicit Select returns 501. |
 
@@ -100,8 +102,7 @@ reference; other guides link here rather than maintain parallel support matrices
   operation, subject to the listed subset and backend requirements. **Not supported**
   means no semantic implementation, even if its URL can match another operation's
   route. **Planned** means unavailable but accepted work has a tracking issue.
-- Every supported row is available in the **v0.12.3 baseline**. This is not a claim
-  that v0.12.3 introduced it. Earliest introduction was not audited for every row;
+- Supported rows describe the **v0.13.0-rc5 candidate baseline**. Earliest introduction was not audited for every row;
   use the [changelog](../CHANGELOG.md) for release history. GH-338 proxy filtering
   requires v0.12.2; GH-345 presigned lifetime and GH-346 copy-source fixes require
   v0.12.3. Branch implementations are not released support.
@@ -151,7 +152,7 @@ backend metadata or configuration rather than decrypting their XML bodies.
 | `ListObjects` | GET B | Supported | R | Typed backend ListObjectsV2 adapted to listing XML; v1 marker supported, other field/size/ETag caveats apply. [Listing evidence](#evidence-index). |
 | `ListObjectsV2` | GET B `?list-type=2` | Supported | R | Shared typed listing handler; continuation-token supported, `start-after`, `fetch-owner`, and `encoding-type` ignored. XML is a subset. [Listing evidence](#evidence-index). |
 | `ListParts` | GET O `?uploadId=...` | Supported | R | Typed first backend page; `max-parts`/`part-number-marker` ignored and `IsTruncated=false` emitted. State can translate part sizes. [MPU evidence](#evidence-index). |
-| `PutObject` | PUT O | Supported | W | Typed encrypted/bypass body; standard/user metadata, tags, ACL fields. Conditions, inline Object Lock persistence, and durable checksum projection are not implemented by this adapter. [Object evidence](#evidence-index). Backend SSE/storage advanced write options are included in the 0.13.0-rc2 candidate under GH-353, not stable v0.12.3. |
+| `PutObject` | PUT O | Supported | W | Typed encrypted/bypass body; standard/user metadata, tags, ACL fields. Conditions, inline Object Lock persistence, and durable checksum projection are not implemented by this adapter. [Object evidence](#evidence-index). Backend SSE/storage advanced write options are included in 0.13.0 under GH-353, not v0.12.3. |
 | `PutObjectAcl` | PUT O `?acl`, optional `versionId` | Supported | W | Proxy; backend object ACL support required. [Configuration evidence](#evidence-index). |
 | `PutObjectLegalHold` | PUT O `?legal-hold`, optional `versionId` | Supported | W | Typed validated ON/OFF XML, 100 KiB parser limit. [Lock evidence](#evidence-index). |
 | `PutObjectLockConfiguration` | PUT B `?object-lock` | Supported | M | Typed validated bucket lock XML, 100 KiB parser limit. Backend must support Object Lock. [Lock evidence](#evidence-index). |
@@ -174,7 +175,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 |---|---|---|---|---|
 | `CreateBucket` | PUT B | Supported | C | Proxy raw LocationConstraint XML, 64 KiB body cap and bucket-name validation. Backend handles Object Lock creation options. [Bucket evidence](#evidence-index). |
 | `DeleteBucket` | DELETE B | Supported | D | Guarded proxy; backend must permit deleting the bucket. [Bucket evidence](#evidence-index). |
-| `DeleteBucketCors` | DELETE B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode deletes the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
+| `DeleteBucketCors` | DELETE B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0, opt-in gateway mode deletes the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `DeleteBucketEncryption` | DELETE B `?encryption` | Supported | M | Proxy backend encryption defaults. [Configuration evidence](#evidence-index). |
 | `DeleteBucketInventoryConfiguration` | DELETE B `?inventory&id=...` | Supported | M | Proxy named configuration; route parity covered, provider workflow not independently covered. |
 | `DeleteBucketLifecycle` | DELETE B `?lifecycle` | Supported | M | Proxy. Lifecycle acts on ciphertext and does not coordinate key/companion retention. [Configuration evidence](#evidence-index). |
@@ -183,7 +184,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 | `DeleteBucketWebsite` | DELETE B `?website` | Supported | M | Proxy; route parity covered, website workflow not independently covered. |
 | `GetBucketAcl` | GET B `?acl` | Supported | R | Proxy. [Configuration evidence](#evidence-index). |
 | `GetBucketAnalyticsConfiguration` | GET B `?analytics&id=...` | Supported | R | Proxy named configuration; route parity covered, provider workflow not independently covered. |
-| `GetBucketCors` | GET B `?cors` | Supported | R | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode returns the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
+| `GetBucketCors` | GET B `?cors` | Supported | R | v0.12.3 and default passthrough: proxy to backend. In 0.13.0, opt-in gateway mode returns the shared-Valkey policy; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `GetBucketEncryption` | GET B `?encryption` | Supported | R | Proxy backend defaults. [Configuration evidence](#evidence-index). |
 | `GetBucketInventoryConfiguration` | GET B `?inventory&id=...` | Supported | R | Proxy named configuration; route parity covered, provider workflow not independently covered. |
 | `GetBucketLifecycleConfiguration` | GET B `?lifecycle` | Supported | R | Proxy. [Configuration evidence](#evidence-index). |
@@ -200,7 +201,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 | `ListBucketInventoryConfigurations` | GET B `?inventory` | Supported | R | Shared proxy route without `id`; first-page backend passthrough only. `continuation-token` is rejected. No independent list/pagination test. |
 | `ListBuckets` | GET `/` | Supported | L | Proxy request then filtered/rebuilt XML; new pagination/filter queries rejected and successful-response continuation/region fields not projected. [Bucket evidence](#evidence-index). |
 | `PutBucketAcl` | PUT B `?acl` | Supported | M | Proxy; independent manage grant required. [Configuration evidence](#evidence-index). |
-| `PutBucketCors` | PUT B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0-rc2 and later candidates, opt-in gateway mode stores the policy in shared Valkey; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
+| `PutBucketCors` | PUT B `?cors` | Supported | M | v0.12.3 and default passthrough: proxy to backend. In 0.13.0, opt-in gateway mode stores the policy in shared Valkey; see [gateway CORS](#gateway-managed-cors-gh-322). [Configuration evidence](#evidence-index). |
 | `PutBucketEncryption` | PUT B `?encryption` | Supported | M | Proxy backend defaults, not gateway encryption policy. [Configuration evidence](#evidence-index). |
 | `PutBucketIntelligentTieringConfiguration` | PUT B `?intelligent-tiering&id=...` | Supported | M | Proxy named configuration; GET/list/delete counterpart operations are not implemented. Route parity covered, provider workflow not independently covered. |
 | `PutBucketInventoryConfiguration` | PUT B `?inventory&id=...` | Supported | M | Proxy named configuration; report contents are backend ciphertext metadata, not translated plaintext metadata. Route parity covered. |
@@ -215,7 +216,7 @@ Most configuration PUT/DELETE bodies are capped at 1 MiB.
 
 ## Unsupported SDK Operations
 
-Each operation below is explicitly **not supported in v0.12.3**. Except where a
+Each operation below is explicitly **not supported in v0.13.0**. Except where a
 reason/tracker is specified, there is no committed implementation plan or release
 date. Do not assume backend support makes it accessible through the gateway.
 Grant `—` means there is no supported gateway authorization contract for that
@@ -239,6 +240,7 @@ tests of all these requests. See [unsupported request behavior](#unsupported-req
 | `DeletePublicAccessBlock` | DELETE B `?publicAccessBlock` | Not supported | — | No bucket public-access-block route. |
 | `GetBucketAbac` | GET B `?abac` | Not supported | — | Backend ABAC configuration is distinct from gateway credential scopes. |
 | `GetBucketAccelerateConfiguration` | GET B `?accelerate` | Not supported | — | No acceleration configuration or accelerated gateway endpoint. |
+| `GetBucketDefaultStorageClass` | GET B `?default-storage-class` | Not supported | — | No default-storage-class handler. Normal authenticated requests are denied before routing; the raw mux would otherwise match ListObjects. |
 | `GetBucketIntelligentTieringConfiguration` | GET B `?intelligent-tiering&id=...` | Not supported | — | Only PUT configuration is routed. |
 | `GetBucketMetadataConfiguration` | GET B `?metadataConfiguration` | Not supported | — | No metadata-table control API. |
 | `GetBucketMetadataTableConfiguration` | GET B `?metadataTable` | Not supported | — | No metadata-table control API. |
@@ -249,6 +251,7 @@ tests of all these requests. See [unsupported request behavior](#unsupported-req
 | `GetObjectAnnotation` | GET O `?annotation` | Not supported | — | No object-annotation API. |
 | `GetObjectAttributes` | GET O `?attributes`, `x-amz-object-attributes` | Not supported | — | No plaintext size/checksum/part attribute API. |
 | `GetObjectTorrent` | GET O `?torrent` | Not supported | — | No torrent operation for encrypted objects. |
+| `GetPart` | GET O `?part&partNumber=...&uploadId=...` | Not supported | — | No retrieval of a part from an in-progress or completed MPU. Normal authenticated requests are denied before routing; the raw mux would otherwise match ListParts, not return part bytes. Ordinary GetObject `partNumber` is also not implemented. |
 | `GetPublicAccessBlock` | GET B `?publicAccessBlock` | Not supported | — | No bucket public-access-block route. |
 | `ListBucketIntelligentTieringConfigurations` | GET B `?intelligent-tiering` | Not supported | — | No list route. |
 | `ListBucketMetricsConfigurations` | GET B `?metrics` | Not supported | — | No list route. |
@@ -258,6 +261,7 @@ tests of all these requests. See [unsupported request behavior](#unsupported-req
 | `PutBucketAbac` | PUT B `?abac` | Not supported | — | No backend ABAC route. |
 | `PutBucketAccelerateConfiguration` | PUT B `?accelerate` | Not supported | — | No acceleration configuration route. |
 | `PutBucketAnalyticsConfiguration` | PUT B `?analytics&id=...` | Not supported | — | Only analytics GET/list first-page proxying is routed. |
+| `PutBucketDefaultStorageClass` | PUT B `?default-storage-class` | Not supported | — | No default-storage-class handler. Normal authenticated requests are denied before routing; the raw mux would otherwise match CreateBucket. |
 | `PutBucketMetricsConfiguration` | PUT B `?metrics&id=...` | Not supported | — | No backend metrics configuration route. |
 | `PutBucketOwnershipControls` | PUT B `?ownershipControls` | Not supported | — | No ownership-controls route. |
 | `PutBucketTagging` | PUT B `?tagging` | Not supported | — | No bucket tagging route. |
@@ -273,7 +277,7 @@ tests of all these requests. See [unsupported request behavior](#unsupported-req
 
 ## Legacy Names and Browser Extensions
 
-These entries are additional to the pinned SDK's 112 operations. Legacy XML
+These entries are additional to the pinned SDK's 115 operations. Legacy XML
 schemas are not independently certified merely because they share a route with a
 modern Configuration API. Consult backend-specific compatibility for old clients.
 
@@ -283,13 +287,12 @@ modern Configuration API. Consult backend-specific compatibility for old clients
 | `PutBucketLifecycle` | PUT B `?lifecycle` | Supported | M | Same proxy route as PutBucketLifecycleConfiguration; backend must accept the legacy document. |
 | `GetBucketNotification` | GET B `?notification` | Supported | R | Same proxy route as GetBucketNotificationConfiguration; legacy schema not independently verified. |
 | `PutBucketNotification` | PUT B `?notification` | Supported | M | Same proxy route as PutBucketNotificationConfiguration; backend must accept the legacy document. |
-| POST Object (presigned HTML form) | POST B, `multipart/form-data` | 0.13.0-rc2 candidate (GH-353) | W | Bounded SigV4 subset; see [field, policy, response, and SSE contract](#browser-post-object-gh-353). Combined-main provider/browser runtime acceptance remains pending. Browser CORS uses the single [GH-322 authority](#gateway-managed-cors-gh-322); not available in stable v0.12.3. |
-| CORS preflight OPTIONS | OPTIONS B or O | Supported | Credential-free qualifying preflight, otherwise R | Narrow authentication exception. Default passthrough remains supported; opt-in gateway CORS is included in 0.13.0-rc2 and owns browser policy when selected. |
+| POST Object (presigned HTML form) | POST B, `multipart/form-data` | Supported subset in 0.13.0 (GH-353) | W | Bounded SigV4 subset; see [field, policy, response, and SSE contract](#browser-post-object-gh-353) and provider limitations. Browser CORS uses the single [GH-322 authority](#gateway-managed-cors-gh-322); not available in v0.12.3. |
+| CORS preflight OPTIONS | OPTIONS B or O | Supported | Credential-free qualifying preflight, otherwise R | Narrow authentication exception. Default passthrough remains supported; opt-in gateway CORS is included in 0.13.0 and owns browser policy when selected. |
 
 ## Browser POST Object (GH-353)
 
-**0.13.0-rc2 candidate implementation.** Independent isolated-tree verification
-passed; combined-main provider/browser runtime acceptance remains pending. See
+**0.13.0 implementation.** Independent isolated-tree verification passed. See
 [the evidence scope](TESTING.md#gh-353-post-acceptance-contract).
 Bounded user-reported external SDK and browser evidence is described below; it
 is not full provider acceptance. This is an implemented compatibility subset, not a claim of
@@ -374,6 +377,9 @@ certification of all options. Provider gates and fixtures can skip scenarios; se
   [`TestRouteClassificationParity`](../internal/api/route_parity_test.go).
   Shared analytics/inventory list shapes use the existing GET route; they lack
   independently asserted list/pagination conformance.
+- **New SDK operations:** GetPart and both default-storage-class operations are
+  denied by authorization before routing. The raw mux fallback matches do not
+  implement those operations and do not establish provider support.
 - **Object:** [`put_get_test.go`](../test/conformance/put_get_test.go),
   [`ranged_test.go`](../test/conformance/ranged_test.go),
   [`metadata_matrix_test.go`](../test/conformance/metadata_matrix_test.go),
@@ -426,9 +432,9 @@ and add tracking links only when a real issue exists.
 | SigV4 header | Gateway access key/secret, default 5-minute clock skew; operation fields and signed-body integrity are separate contracts. |
 | SigV4 presigned GET/PUT | Sign gateway endpoint with gateway credentials; expiry single integer 1–604800 seconds. Permission changes still apply. |
 | SigV2 | Disabled by default; explicit deprecated migration opt-in. |
-| STS/session credentials | No token issuance/refresh. GH-353 in the 0.13.0-rc2 candidate adds configured gateway token/deadline validation on SigV4 and POST; SigV2 session credentials remain unsupported. Not available in stable v0.12.3. |
+| STS/session credentials | No token issuance/refresh. GH-353 in 0.13.0 adds configured gateway token/deadline validation on SigV4 and POST; SigV2 session credentials remain unsupported. Not available in v0.12.3. |
 | Anonymous/website reads | Backend public policy does not bypass gateway auth. System probes/qualifying credential-free OPTIONS are narrow exceptions. |
-| Browser forms/CORS | Signed POST in 0.13.0-rc2 depends on the single optional gateway CORS authority from GH-322 for gateway-generated browser responses. Independent isolated-tree verification passed, not combined-main runtime acceptance; ordinary presigned PUT does not imply browser POST parity. |
+| Browser forms/CORS | Signed POST in 0.13.0 depends on the single optional gateway CORS authority from GH-322 for gateway-generated browser responses. Ordinary presigned PUT does not imply browser POST parity; provider limitations apply. |
 
 ### SigV4 Request Time and Presigned Expiration
 
@@ -449,7 +455,7 @@ access; altering expiry without re-signing fails HMAC verification.
 
 ### SigV4 Signed Content-Length (GH-356)
 
-**0.13.0-rc2 candidate:** If the client signs `content-length`, use its explicit header
+**0.13.0:** If the client signs `content-length`, use its explicit header
 value; when absent, recover the decimal `Request.ContentLength` only if known and
 nonnegative. This applies to header and presigned auth, analogous to missing Host
 recovery. A proxy can omit signed `Content-Length: 0` on DELETE while the gateway
@@ -465,7 +471,7 @@ SigV2 is unchanged. v0.12.3 does not contain this fix. See
 
 ## Gateway-managed CORS (GH-322)
 
-**0.13.0-rc2 candidate:** `cors.mode: passthrough` remains the default, forwarding backend
+**0.13.0:** `cors.mode: passthrough` remains the default, forwarding backend
 behavior. Opt-in `gateway` mode owns bucket XML, preflight, and headers on encrypted,
 gateway-generated, proxied, and error responses. Shared Valkey is durable policy
 without TTL; enable retained-storage persistence and independently tested backup/
@@ -547,11 +553,13 @@ is not a new full-provider pass report.
 
 ## Listings and Pagination
 
-**0.13.0-rc3 (GH-410):** The gateway refills filtered pages using only the
+**0.13.0 (GH-410):** The gateway refills filtered pages using only the
 remaining object/common-prefix capacity and preserves the backend continuation
-state. It does not trim visible entries and advance past them. This fixes the
-gateway defect reported on OpenStack Swift; live Swift verification remains
-pending. The stable v0.12.3 and RC1/RC2 builds do not contain this fix.
+state. It does not trim visible entries and advance past them. The reporter
+verified 1,252 expected keys without duplicates or manifest keys on their
+OpenStack Swift backend using RC3 and page sizes 100 and 1000; this is bounded
+feedback, not verification of all Swift deployments or of RC5. Version 0.12.3
+and RC1/RC2 do not contain this fix.
 
 | Option | Released behavior |
 |---|---|
@@ -613,12 +621,12 @@ audit prior escaped-key copies/moves using [migration](MIGRATION.md).
 
 | Option | Released behavior |
 |---|---|
-| `PostObject` route vs MPU | GH-353 in the 0.13.0-rc2 candidate is only bucket-path `POST /{bucket}` with no query string (including no forced empty query) and `multipart/form-data`; CreateMultipartUpload remains object-path `POST /{bucket}/{key}?uploads`. It does not add SSE-C key support to CopyObject, UploadPartCopy, or MPU. |
+| `PostObject` route vs MPU | GH-353 in 0.13.0 is only bucket-path `POST /{bucket}` with no query string (including no forced empty query) and `multipart/form-data`; CreateMultipartUpload remains object-path `POST /{bucket}/{key}?uploads`. It does not add SSE-C key support to CopyObject, UploadPartCopy, or MPU. |
 | Standard/user metadata | Shared six-field parser/persistence; reserved names rejected, backend filters apply. Initiation freezes destination fields. |
 | PUT/DELETE/completion conditions | Typed If-Match/If-None-Match and newer delete conditions absent; not an atomic compare-and-swap boundary. |
 | PUT ACL/grants | Parsed/mapped; provider permissions required. Copy re-encrypt does not set request ACL; use object ACL afterward. |
 | PUT tags | Validated/mapped inline; XML subresources proxy provider validation. Initiation tags not forwarded; set after completion. |
-| Backend SSE/storage class | GH-353 in the 0.13.0-rc2 candidate supports the documented SSE/storage subset for typed POST/PUT advanced writes; not available in stable v0.12.3 and not a general parts/copy mapping. See [POST SSE contract](#backend-sse-and-sse-c-reads). |
+| Backend SSE/storage class | GH-353 in 0.13.0 supports the documented SSE/storage subset for typed POST/PUT advanced writes; not available in v0.12.3 and not a general parts/copy mapping. See [POST SSE contract](#backend-sse-and-sse-c-reads). |
 | Owner/requester-pays/MFA | Proxy permitted x-amz fields preserved; typed methods do not generally map them. No full requester-pays/MFA-delete contract. |
 | Content-MD5/checksum headers | Not a general inbound validation/persistence contract. Adapter computes outgoing MD5 for seekable bytes, possibly ciphertext. Signed-body modes below verify inbound integrity. |
 | Copy identity/version/range | Decode source once; source version and plaintext part range supported. Location-bound ciphertext must not be backend-relocated. |
@@ -648,7 +656,7 @@ hop-by-hop fields are excluded. Proxy responses keep end-to-end fields except
 hop-by-hop nominations; redirects are returned, not followed. This is **not** the
 typed object adapter's option mapping. See [proxy deployment](DEPLOYMENT.md#frontend-header-preservation).
 
-The 0.13.0-rc2 gateway-CORS middleware strips upstream Access-Control-* policy
+The 0.13.0 gateway-CORS middleware strips upstream Access-Control-* policy
 headers and applies the matched local decision before status/body commit on every
 S3 response, including ListBuckets/locally generated paths. Passthrough preserves
 end-to-end backend CORS fields. Both retain fixed/Connection-nominated hop-by-hop
@@ -666,7 +674,7 @@ SHA-1, SHA-256. Unknown/ambiguous modes fail closed; no stored-checksum retrieva
 | Limit | Default / behavior |
 |---|---|
 | UploadPart | 64 MiB `SERVER_MAX_PART_BUFFER`, plaintext/encrypted; reject before write |
-| Verified spools | 5 GiB request / 10 GiB aggregate process budget; request 413 EntityTooLarge, aggregate 503 SlowDown; operation caps also apply. GH-353 POST in the 0.13.0-rc2 candidate stores both plaintext and ciphertext spools against the shared aggregate quota. |
+| Verified spools | 5 GiB request / 10 GiB aggregate process budget; request 413 EntityTooLarge, aggregate 503 SlowDown; operation caps also apply. GH-353 POST in 0.13.0 stores both plaintext and ciphertext spools against the shared aggregate quota. |
 | Legacy encrypted copy | 256 MiB configurable source cap; full decrypt; general copy may buffer ciphertext |
 | CreateBucket XML | 64 KiB |
 | Config PUT/DELETE | 1 MiB body-limited proxy; Object Lock parser 100 KiB |
@@ -710,27 +718,27 @@ this typed mapping.
 ## SDK / Tool Compatibility
 
 The following is **source scenario coverage**, not fresh certification of all
-operations/tool versions. Pins reflect v0.12.3. ✓ means directly exercised; — means
+operations/tool versions. Pins reflect the current source configuration, not a new pass report. ✓ means directly exercised; — means
 not independently exercised by that runner, not unsupported by the tool.
 
 | Tool | Pin | Basic PUT/GET/LIST/DELETE | HEAD | MPU | Copy | Caveat |
 |---|---|---|---|---|---|---|
-| Go SDK v2 | S3 v1.114.9 | ✓ | ✓ | ✓ | ✓ | Seven-operation in-process runner |
-| boto3 | 1.43.107 | ✓ | ✓ | ✓ | — | Separate HTTPS trailer MPU scenario |
-| AWS CLI | 2.37.8 | ✓ | ✓ | ✓ | ✓ | HEAD via s3api, separate MPU/copy-metadata scenarios |
+| Go SDK v2 | S3 v1.118.1 | ✓ | ✓ | ✓ | ✓ | Seven-operation in-process runner |
+| boto3 | 1.44.23 | ✓ | ✓ | ✓ | — | Separate HTTPS trailer MPU scenario |
+| AWS CLI | 2.43.7 | ✓ | ✓ | ✓ | ✓ | HEAD via s3api, separate MPU/copy-metadata scenarios |
 | s5cmd | 2.3.0 | ✓ | — | — | — | Listing command, not plaintext ETag, tested |
-| rclone | 1.75 | ✓ | — | — | — | Size-cache/fallback sync tests separate; basic copy-cutoff flag not proof of S3-to-S3 copy |
+| rclone | 1.76 | ✓ | — | — | — | Size-cache/fallback sync tests separate; basic copy-cutoff flag not proof of S3-to-S3 copy |
 | minio-py | 7.2.20 | ✓ | ✓ | — | — | Runner strips endpoint scheme and sets secure for HTTP fixture |
 
-Runner images: amazon/aws-cli:2.37.8, peakcom/s5cmd:v2.3.0,
-rclone/rclone:1.75, python:3.14-slim (package pins above), restic/restic:0.19.1.
+Runner images: amazon/aws-cli:2.43.7, peakcom/s5cmd:v2.3.0,
+rclone/rclone:1.76, python:3.15-slim (package pins above), restic/restic:0.20.0.
 See [runner source](../test/conformance/compat_runners.go) and [go.mod](../go.mod).
 Image pins are Renovate-managed; an updated version is not a passed test report.
 
 Restic has bypass-policy init/backup/restore/hybrid scenarios and encrypts its own
 repository, not gateway-encrypted-MPU certification. minio-go has a separate MPU
 scenario, not full tool coverage. Java/JS/PHP/.NET/rust-s3 and other clients have no
-exhaustive tool matrix. PHP-informed copy fixes and the unreleased rust-s3 proxy fix
+exhaustive tool matrix. PHP-informed copy fixes and the rust-s3 proxy fix
 do not certify every operation. Dedicated presigned/KMS scenarios are not complete
 per-tool combinations. CI runs on Linux; Windows/macOS workflows not certified.
 

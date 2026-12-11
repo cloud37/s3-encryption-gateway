@@ -1,6 +1,6 @@
 # Encryption Modes, Key Management, and Rotation
 
-**Baseline: v0.12.3.** This guide owns key-provider selection, key sources,
+**Baseline: v0.13.0-rc5 candidate**; final 0.13.0 is not yet released. This guide owns key-provider selection, key sources,
 provider authentication, rotation, and retention. Encryption formats/FIPS live in
 [encryption design](ENCRYPTION_DESIGN.md); upgrades and re-encryption live in
 [migration](MIGRATION.md); admin HTTP contracts live in the [runbook](RUNBOOK.md#admin-api-reference).

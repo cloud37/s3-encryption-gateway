@@ -690,11 +690,11 @@ config:
       # pre-encryption deployment. Default false (fail-closed). (V1.0-SEC-30)
       allowLegacyPlaintextState:
         value: ""
-      # encryptionPassword provides the dedicated password for AES-256-GCM
-      # at-rest encryption of UploadState blobs in Valkey.
-      # When set (either .value or .valueFrom), VALKEY_ENCRYPT_STATE is
-      # automatically enabled. If unset, the gateway derives the key from the
-      # main ENCRYPTION_PASSWORD with a distinct HKDF salt (backward-compatible).
+      # Compatibility field: setting this emits VALKEY_ENCRYPTION_PASSWORD and
+      # VALKEY_ENCRYPT_STATE=true. In 0.13.0 the server does not use that emitted
+      # password as the state key. New state uses a KeyManager-wrapped shared DEK;
+      # the server passes ENCRYPTION_PASSWORD to the legacy state reader. Do not
+      # rely on this chart field to select either key. See docs/RUNBOOK.md.
       encryptionPassword:
         value: ""
         valueFrom: {}

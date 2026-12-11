@@ -1088,15 +1088,15 @@ type ValkeyConfig struct {
 	// HealthCheckInterval controls the periodic Valkey liveness probe. Zero
 	// uses the server default of 30 seconds.
 	HealthCheckInterval time.Duration `yaml:"health_check_interval" env:"VALKEY_HEALTH_CHECK_INTERVAL"`
-	// EncryptionPasswordEnv is the name of the environment variable holding the
-	// dedicated password for at-rest encryption of multipart-upload state in
-	// Valkey. If unset, falls back to the gateway's main encryption password
-	// (encryption.password) with a distinct HKDF info string.
+	// EncryptionPasswordEnv names an environment variable checked by validation.
+	// It does not select the runtime state key in the 0.13.0 server. The server
+	// passes the main encryption password to the legacy state reader; new state
+	// uses a shared KeyManager-wrapped DEK. See docs/RUNBOOK.md.
 	// V1.0-CRYPTO-2.
 	EncryptionPasswordEnv string `yaml:"encryption_password_env" env:"VALKEY_ENCRYPTION_PASSWORD_ENV"`
 	// EncryptState enables at-rest encryption of the meta field in Valkey hash
-	// entries. Defaults to true (nil → true). When true, EncyptionPasswordEnv
-	// or the main encryption.password is used to derive an AES-256-GCM key.
+	// entries. Defaults to true (nil → true). New encrypted state uses the shared
+	// KeyManager-wrapped DEK, not EncryptionPasswordEnv as the encryption key.
 	// V1.0-CRYPTO-2.
 	EncryptState *bool `yaml:"encrypt_state" env:"VALKEY_ENCRYPT_STATE"`
 	// AllowLegacyPlaintextState permits Get/List to fall back to plaintext JSON

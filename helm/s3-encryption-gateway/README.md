@@ -28,31 +28,32 @@ This chart is available at: **https://cloud37.github.io/s3-encryption-gateway**
 ### OCI registry (GHCR)
 
 Signed OCI releases are published at `ghcr.io/cloud37/s3-encryption-gateway-helm`.
-`0.13.0-rc5` is a release candidate for isolated validation only; do not use it
-for production workloads. Use the latest stable chart for production. The chart
-and image must be published and verified before installing this candidate.
+`0.13.0-rc5` is a release candidate prepared for isolated, non-production
+validation; final 0.13.0 is not yet released. The versioned chart and images
+must be published and verified before the commands below can install them.
 **Known SeaweedFS limitation:** Listings of objects with version histories can
 silently omit keys (confirmed with SeaweedFS 4.52–4.54). Do not use affected
 listings for delete-enabled sync or completeness-critical migrations. RC5 retains
 the fix for the separate GH-410 gateway pagination defect, not this upstream behavior; no
 runtime feature gate prevents affected requests.
 **MPU key lifecycle (GH-438):** When a KeyManager is configured, new manifests
-use KeyManager-wrapped sealing keys. Keep the original password/key-file for
-historical manifests; no automatic migration is included. Releases before GH-438
+use KeyManager-wrapped sealing keys.
+Keep the original password/key-file for historical manifests; no automatic
+migration is included. Releases before GH-438, including 0.13.0-rc3 and earlier,
 cannot read v3 seals; RC4 includes GH-438. Upgrade readers before writers and do
-not roll back after new writes without a verified recovery plan. Password-only
-KeyManagers and startup still require a password.
-**GH-454 rollout:** Drain encrypted multipart traffic, upgrade all replicas,
-then resume. Drain uploads containing new part records before rolling back to
-older gateways. FIPS upload ETags remain backend-defined, so s3cmd's MD5 check
-may fail. See [migration](https://github.com/cloud37/s3-encryption-gateway/blob/main/docs/MIGRATION.md#013-upgrade-notice).
-
+not roll back after new writes without a verified
+recovery plan. Password-only KeyManagers and startup still require a password.
 Install a specific chart version with:
 
 ```bash
 helm install my-gateway oci://ghcr.io/cloud37/s3-encryption-gateway-helm \
   --version 0.13.0-rc5
 ```
+
+**GH-454 rollout:** Drain encrypted multipart traffic, upgrade all replicas,
+then resume. Drain uploads containing new part records before rolling back to
+older gateways. FIPS upload ETags remain backend-defined, so s3cmd's MD5 check
+may fail. See [migration](https://github.com/cloud37/s3-encryption-gateway/blob/main/docs/MIGRATION.md#013-upgrade-notice).
 
 For strongest artifact pinning, install by the immutable manifest digest:
 
@@ -484,9 +485,17 @@ Use the built-in Valkey subchart for development or point at an external cluster
 | `config.multipartState.valkey.insecureAllowPlaintext` | Allow plaintext Valkey (development only) | `""` |
 | `config.multipartState.valkey.ttlSeconds` | TTL for in-flight MPU state records in Valkey (default: `604800` = 7 days) | `""` |
 | `config.multipartState.valkey.stateV2Writer.enabled.value` | Enable the fixed `state-v2` encrypted-MPU writer capability required after the v0.12 rollout | `""` |
-| `config.multipartState.valkey.encryptionPassword` | Dedicated password for Valkey at-rest encryption (V1.0-CRYPTO-2). Provide via `.value` (plaintext) or `.valueFrom` (secret ref). When set, `VALKEY_ENCRYPT_STATE` is automatically `"true"` | `""` |
+| `config.multipartState.valkey.encryptionPassword` | Compatibility field; emits `VALKEY_ENCRYPTION_PASSWORD` and enables `VALKEY_ENCRYPT_STATE`. In 0.13.0-rc5 the server does not use that emitted password as the state encryption key; see note below. | `""` |
 
-> **CRYPTO-2 note:** When `encryptionPassword` is set (either `.value` or `.valueFrom`), the gateway automatically enables at-rest encryption (`VALKEY_ENCRYPT_STATE=true`). If unset, the gateway falls back to the main `ENCRYPTION_PASSWORD` with a distinct HKDF salt.
+> **0.13.0-rc5 state-key note:** New Valkey state uses a shared random DEK wrapped
+> by the configured KeyManager (including the password-based manager). The chart
+> field above does not select this key. The server passes the main
+> `ENCRYPTION_PASSWORD` to the legacy state reader; it does not pass the value
+> emitted as `VALKEY_ENCRYPTION_PASSWORD`. The configuration field
+> `multipart_state.valkey.encryption_password_env` is validated when set, but
+> does not select the runtime legacy reader key. Preserve historical secrets and
+> verify recovery before upgrading; consult the
+> [state runbook](../../docs/RUNBOOK.md#valkey-state-at-rest-encryption).
 
 > **v0.12 encrypted-MPU rollout:** Enable
 > `config.multipartState.valkey.stateV2Writer.enabled.value: "true"` on the second Helm
@@ -1353,15 +1362,19 @@ serviceAccount:
 ## Progressive Delivery
 
 The chart includes blue/green and canary topology examples, not a guarantee of
-zero-downtime upgrades. Review **[docs/OPS_DEPLOYMENT.md](../../docs/OPS_DEPLOYMENT.md)**
-and the [migration prerequisites](../../docs/MIGRATION.md#013-upgrade-notice)
-before applying them. In particular, GH-454 requires an encrypted multipart drain
-across the mixed-version upgrade and rollback boundary.
+zero-downtime upgrades. Review **[the progressive delivery runbook](../../docs/OPS_DEPLOYMENT.md)**
+and [migration prerequisites](../../docs/MIGRATION.md#013-upgrade-notice) before
+applying them.
+
+**GH-438:** all readers that may receive objects with new v3 MPU manifest seals
+must support them before new-format writes. Do not route traffic back to an older
+reader after those writes without a verified recovery plan. Traffic-switch scripts
+do not enforce this; retain original passwords, KEKs and companion manifests.
 
 ### Key points
 
-- **Zero breaking changes.** The `track` value defaults to `""` (no label).
-  Existing single-release deployments are byte-for-byte unchanged.
+- **Opt-in tracks.** The `track` value defaults to `""` (no label). Upgrades
+  still require review of release-specific format and configuration changes.
 - **Fail-closed guard-rails.** Setting `track` without a shared external Valkey
   address, or enabling both `ingress.enabled` and `ingress.traefik.enabled`,
   causes `helm template` to fail with a clear, actionable message.
@@ -1372,24 +1385,26 @@ across the mixed-version upgrade and rollback boundary.
   point at the same external Valkey cluster. Set `valkey.enabled: false` and
   configure `config.multipartState.valkey.addr` on all releases.
 
-### Quick start
+### Topology sketch
+
+Commands below assume execution from the chart directory. Supply reviewed values
+for backend/gateway credentials, key management, Valkey TLS/authentication and
+monitoring; create the shared Service separately as described in the runbook.
+They are not complete install commands or a substitute for compatibility checks.
 
 ```bash
 # Blue side:
 helm install gw-blue . \
   --values examples/values-blue.yaml \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-operator-values.yaml
 
 # Green side (new version):
 helm install gw-green . \
   --set image.tag=0.13.0-rc5 \
   --values examples/values-green.yaml \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-operator-values.yaml
 
-# Cutover:
-docs/examples/bluegreen/cutover.sh green
-# Rollback:
-docs/examples/bluegreen/cutover.sh blue
+# Perform cutover and any rollback only after the runbook's checks.
 ```
 
 ## Values Validation

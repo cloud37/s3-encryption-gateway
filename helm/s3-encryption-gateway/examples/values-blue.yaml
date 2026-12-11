@@ -12,8 +12,9 @@
 #   3. The shared Service (docs/examples/bluegreen/service.yaml) is deployed
 #      separately and points at track=blue by default. The chart does NOT
 #      own the Service when track is set (service.enabled: false below).
-#   4. Run scripts/verify-key-parity.sh to confirm both releases share the
-#      same KEY_MANAGER_PROVIDER / COSMIAN_KMS_KEYS before cutover.
+#   4. Manually verify provider, key, password, state and reader compatibility;
+#      see docs/OPS_DEPLOYMENT.md §2.1. No parity script is provided.
+#   5. Read the 0.13.0 v3 manifest upgrade/rollback warning in docs/MIGRATION.md.
 
 # ---------------------------------------------------------------------------
 # Replica count — blue/green should have ≥ 2 pods per colour for HA.
@@ -92,9 +93,9 @@ podDisruptionBudget:
   minAvailable: 2   # Keep at least 2 blue pods live during node drains.
 
 serviceMonitor:
-  enabled: true
+  enabled: true # not rendered while service.enabled=false; use a PodMonitor
   labels:
-    track: blue   # Enables per-track Prometheus filtering in Grafana.
+    track: blue
 
 podMonitor:
   enabled: false

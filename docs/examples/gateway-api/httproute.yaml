@@ -6,11 +6,8 @@
 # uses the Kubernetes-standard Gateway API, which is supported by Traefik,
 # Envoy Gateway, Cilium, Istio, Contour, and others.
 #
-# STATUS (v0.6): Documentation appendix only. The chart does NOT template
-# HTTPRoute in v0.6 because controller coverage for weighted backendRefs
-# was still uneven when this release shipped. A v0.7 follow-up
-# (V0.6-OPS-1-followup-gateway-api) will promote this to a first-class
-# chart template once the cross-controller story stabilises.
+# STATUS (0.13.0): Operator-owned example; the chart does not template
+# HTTPRoute. Verify weighted routing with your chosen controller.
 #
 # REQUIRES:
 #   - Gateway API v1 CRDs installed in the cluster.
@@ -39,6 +36,8 @@
 # STATEFUL INVARIANTS (same as Traefik topology):
 #   - Both releases MUST share a single external Valkey cluster.
 #   - Both releases MUST use the same active KMS key_version.
+#   - Readers and rollback must support every format already written; see
+#     docs/MIGRATION.md before enabling 0.13.0 writes or returning traffic.
 #
 # See docs/OPS_DEPLOYMENT.md §10 for the Gateway API appendix.
 # ---------------------------------------------------------------------------

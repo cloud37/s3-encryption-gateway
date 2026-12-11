@@ -45,11 +45,8 @@ spec:
       - name: gw-canary-s3-encryption-gateway   # Service from the canary release
         port: 80
         weight: 5
-    # sticky.cookie pins a given S3 client session to one backend.
-    # Recommended: S3 SDKs keep TCP connections alive for minutes, so the
-    # cookie effectively pins in-flight multipart uploads to one colour
-    # and reduces Valkey round-trips. Correctness still requires shared Valkey,
-    # but stickiness improves the canary UX.
+    # Only clients that retain and return this cookie can be pinned. Do not
+    # depend on stickiness for shared state, reader or rollback compatibility.
     sticky:
       cookie:
         name: gw-pin

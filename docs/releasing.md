@@ -34,7 +34,7 @@ and reader-first rollout requirements, strict-read migration guidance, the
 SeaweedFS listing warning, and the scoped GH-353 provider exclusions. Review the
 final commit, CI, release images, scans, SBOM and signatures before publication.
 
-### RC4 preparation (2026-11-30)
+### Historical RC4 preparation (2026-11-30)
 
 `0.13.0-rc4` includes GH-438 KeyManager-wrapped MPU manifest seals and the
 source-derived gosec inventory correction. Historical password-sealed manifests
@@ -50,7 +50,7 @@ focused FIPS regressions passed for GH-438; the inventory correction passed its
 focused CI race test. Review all required CI and rebuilt-artifact/provider
 evidence before accepting the candidate.
 
-### RC3-specific accepted limitation (2026-11-16)
+### Historical RC3-specific accepted limitation (2026-11-16)
 
 For `0.13.0-rc3`, the maintainer approved a narrowly scoped unsupported
 SeaweedFS versioned-listing GH-410 exclusion, provided the

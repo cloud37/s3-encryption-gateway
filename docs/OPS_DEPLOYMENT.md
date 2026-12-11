@@ -3,7 +3,8 @@
 > **Single authoritative source for blue/green and canary deployments of
 > the S3 Encryption Gateway on Kubernetes.**
 >
-> Scope: Helm chart v0.6+. Implemented by V0.6-OPS-1.
+> Baseline: **0.13.0-rc5 candidate**, for non-production validation. The topology
+> examples originated in V0.6-OPS-1; final 0.13.0 is not yet released.
 > See `docs/plans/V0.6-OPS-1-plan.md` for design rationale and references.
 
 > **0.12.0 upgrade warning:** The generic rolling, blue/green, and canary
@@ -13,6 +14,15 @@
 > verify readiness before resuming normal traffic. These recipes are suitable
 > for the post-upgrade traffic shift or for changes that do not alter the
 > encrypted-MPU writer protocol.
+
+> **MPU seal and rollback warning (GH-438):** Before any GH-438-capable
+> writer can create a v3-sealed MPU manifest, all replicas that may read it must
+> support v3. A mixed-version canary serving writes is therefore unsafe if an
+> older replica can subsequently read those objects. Retain the old passwords,
+> key-files, KEKs and companion manifests. Do not route traffic back to an older
+> reader after v3 writes without a verified recovery plan. Use the coordinated
+> procedure in [migration](MIGRATION.md#013-upgrade-notice); the traffic-switch
+> scripts do not check format compatibility or make rollback safe.
 
 > **GH-454 multipart state warning:** Drain encrypted multipart traffic before
 > upgrading to RC5, upgrade all replicas, then resume. Before rollback to older
@@ -35,7 +45,8 @@
 10. [Gateway API appendix (portable, controller-agnostic)](#10-gateway-api-appendix)
 11. [Optional: Argo Rollouts / Flagger overlay](#11-optional-argo-rollouts--flagger)
 12. [Migration note for ingress-nginx operators](#12-migration-note-for-ingress-nginx-operators)
-13. [References](#13-references)
+14. [Choosing a values overlay](#14-choosing-a-values-overlay-v06-ops-2)
+15. [References](#15-references)
 
 ---
 
@@ -65,29 +76,23 @@ of state that survive across pod restarts and traffic flips:
 
 ### 2.1 Active Key Version Parity
 
-Both colours/tracks **must** wrap newly-written Data Encryption Keys (DEKs)
-against the same active `key_version` in the KMS provider (e.g. Cosmian KMS).
+Both tracks need compatible key providers, active wrapping keys, retained decrypt
+keys, original passwords, and access to the shared Valkey state envelope. Keep
+the same active wrapping key during the traffic shift; rotate separately after
+the fleet is coordinated (§5). A matching version number alone does not prove
+that keys, provider permissions or historical formats are readable.
 
-- Objects written by blue are stored with a DEK wrapped against key version
-  `N`. If green starts with key version `N+1` as the active wrapping key,
-  green can still **read** blue's objects (via the `dualReadWindow` setting),
-  but the risk of accidentally advancing the active key version before cutover
-  is a foot-gun.
-- **Rule: key rotation (advancing the active version) happens on green AFTER
-  the traffic flip completes, never before.** See §5.
-
-**Verification:**
-
-```bash
-scripts/verify-key-parity.sh gw-blue gw-green
-```
-
-The script diffs the `KEY_MANAGER_PROVIDER` and `COSMIAN_KMS_KEYS` env vars
-across both releases' rendered configmaps. Exit code 0 = safe to proceed.
+**Verification:** Compare the two releases' reviewed non-secret configuration and
+secret references, provider identities, key IDs/versions, password and Valkey
+settings without printing secret values. Verify provider access on each replica,
+read representative old objects and manifests through each track, and test new
+writes/reads only where the format compatibility warning above permits them.
+There is no `verify-key-parity.sh` in this repository and no automatic parity proof.
+Follow the provider-specific [rotation checklist](KMS_COMPATIBILITY.md#dual-read-window-and-key-rotation).
 
 ### 2.2 Encrypted MPU State Store (Valkey) Must Be Shared
 
-Multipart upload state (`UploadPart` manifests) is stored in Valkey under
+In-flight multipart upload state is stored in Valkey under
 the key `mpu:<sha256(uploadId)>` (ADR 0009). If a client starts a
 `CreateMultipartUpload` on blue and the traffic flip happens before
 `CompleteMultipartUpload`, the subsequent `UploadPart` or `CompleteMPU`
@@ -141,7 +146,7 @@ slow `CopyObject` operations, increase to 120–300 s.
 - [ ] If `cors.mode: gateway` is enabled: confirm Valkey AOF and/or RDB on retained storage, take an independent recent backup, and exercise restore before cutover; verify the same policy through each replica after rollout. Do not infer policy durability from a healthy connection.
 - [ ] Before the first gateway-mode enablement (not just later cutovers), confirm persistent Valkey on retained storage, an independent backup, and a successfully exercised restore.
 - [ ] Both releases' Deployments are `Available`.
-- [ ] `scripts/verify-key-parity.sh` exits 0.
+- [ ] Key, password, provider, state and reader compatibility are checked on both tracks as in §2.1; rollback is safe for every format already written.
 - [ ] Both releases point at the **same** external Valkey address.
 - [ ] New release has been smoke-tested via `kubectl port-forward`.
 - [ ] Analysis window on the new release (read replicas, staged traffic, or
@@ -180,16 +185,23 @@ slow `CopyObject` operations, increase to 120–300 s.
 
 ### Step-by-step procedure
 
+These examples are templates, not complete production values. Prepare reviewed
+overlays for backend and gateway credentials, encryption keys, shared Valkey
+authentication/TLS and network access. For upgrade or rollback across versions,
+complete the migration preconditions above before exposing writes. Do not run a
+new chart against an existing stable release without reviewing its rendered image,
+configuration and all existing values; `helm upgrade` can otherwise change them.
+
 **Step 1 — Deploy or verify shared external Valkey**
 
 ```bash
-# Option A: use the provided minimal manifest
+# Option A: isolated development only; persistence and TLS are disabled.
 kubectl create namespace mpu-state --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f docs/examples/bluegreen/external-valkey.yaml
 
-# Option B: use an existing Valkey cluster — just note its address.
+# Option B: use a reviewed shared production Valkey deployment with TLS.
 
-# Verify connectivity:
+# Verify connectivity for option A only; production TLS/auth differs:
 kubectl -n mpu-state run valkey-test --image=valkey/valkey:7.2-alpine \
   --rm -it --restart=Never -- valkey-cli -h valkey-shared ping
 # Expected: PONG
@@ -201,9 +213,7 @@ kubectl -n mpu-state run valkey-test --image=valkey/valkey:7.2-alpine \
 helm install gw-blue helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-blue.yaml \
-  --set config.backend.endpoint.value=https://your-backend.example.com \
-  --set config.encryption.password.valueFrom.secretKeyRef.name=my-secrets \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-operator-values.yaml
 ```
 
 **Step 3 — Verify blue is Ready**
@@ -233,19 +243,14 @@ key version and shared Valkey as blue.
 helm install gw-green helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-green.yaml \
-  --set image.tag=0.12.0 \   # new version
-  --set config.backend.endpoint.value=https://your-backend.example.com \
-  --set config.encryption.password.valueFrom.secretKeyRef.name=my-secrets \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-operator-values.yaml \
+  --set image.tag=0.13.0-rc5
 ```
 
 **Step 6 — Key parity check**
 
-```bash
-scripts/verify-key-parity.sh gw-blue gw-green
-# Must exit 0. If it fails, the KEY_MANAGER_PROVIDER or COSMIAN_KMS_KEYS
-# env vars differ between releases. Fix the discrepancy before proceeding.
-```
+Perform the manual key and reader-compatibility checks in §2.1 on both tracks;
+do not infer key parity from matching version labels alone.
 
 **Step 7 — Smoke test green directly**
 
@@ -267,17 +272,13 @@ kubectl -n s3-gateway patch service gateway \
 
 **Step 9 — Observe analysis window (≥ 15 min)**
 
-```prometheus
-# Error rate per track:
-rate(s3_gateway_requests_total{track="green",status=~"5.."}[5m])
-  / rate(s3_gateway_requests_total{track="green"}[5m])
-
-# p99 latency per track:
-histogram_quantile(0.99,
-  rate(s3_gateway_request_duration_seconds_bucket{track="green"}[5m]))
-```
+Use the [per-track queries and scrape prerequisites](#8-observability--per-track-dashboards).
+Verify that the selected traffic and metric series are present before making a decision.
 
 **Step 10 — Rollback if needed**
+
+Only after confirming that blue can read **all** data written by green, including
+v3 MPU seals, and that the recovery plan is valid:
 
 ```bash
 docs/examples/bluegreen/cutover.sh blue
@@ -320,7 +321,7 @@ helm uninstall gw-blue --namespace s3-gateway
         ┌─────────────┴────────────┐
    ┌────▼────────────┐    ┌────────▼────────┐
    │ Release: stable │    │ Release: canary │
-   │ chart v0.5.x    │    │ chart v0.6.x-rc │
+   │ compatible      │    │ compatible      │
    └────────┬────────┘    └────────┬────────┘
             └──────────┬───────────┘
                        │
@@ -334,15 +335,16 @@ helm uninstall gw-blue --namespace s3-gateway
 
 **Step 1 — Stable release: ensure it uses its own Service and no Ingress**
 
-If the stable release currently uses `ingress.enabled: true`, update it:
+Before any changes, review migration and reader compatibility. Preserve the
+stable release's image, secrets, policies and other values in a complete reviewed
+overlay; the chart below otherwise defaults to the candidate 0.13.0-rc5 image. Confirm
+the rendered result before applying. Then update the stable release if needed:
 
 ```bash
 helm upgrade gw-stable helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-canary-stable.yaml \
-  --set config.backend.endpoint.value=https://your-backend.example.com \
-  --set config.encryption.password.valueFrom.secretKeyRef.name=my-secrets \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-stable-values.yaml
 ```
 
 **Step 2 — Install the canary release**
@@ -351,10 +353,8 @@ helm upgrade gw-stable helm/s3-encryption-gateway \
 helm install gw-canary helm/s3-encryption-gateway \
   --namespace s3-gateway \
   --values helm/s3-encryption-gateway/examples/values-canary-canary.yaml \
-  --set image.tag=0.12.0 \   # candidate version
-  --set config.backend.endpoint.value=https://your-backend.example.com \
-  --set config.encryption.password.valueFrom.secretKeyRef.name=my-secrets \
-  --set config.multipartState.valkey.addr.value=valkey-shared.mpu-state.svc.cluster.local:6379
+  --values reviewed-canary-values.yaml \
+  --set image.tag=0.13.0-rc5
 ```
 
 **Step 3 — Apply the operator-owned Traefik manifests**
@@ -376,15 +376,8 @@ kubectl -n s3-gateway get traefikservice,ingressroute
 
 **Step 5 — Observe canary SLIs during soak window**
 
-```prometheus
-# Canary error rate:
-rate(s3_gateway_requests_total{track="canary",status=~"5.."}[5m])
-  / rate(s3_gateway_requests_total{track="canary"}[5m])
-
-# Canary p99 latency:
-histogram_quantile(0.99,
-  rate(s3_gateway_request_duration_seconds_bucket{track="canary"}[5m]))
-```
+Use the [per-track queries and scrape prerequisites](#8-observability--per-track-dashboards).
+Confirm that metrics and traffic are present before promoting.
 
 If metrics look good, promote progressively:
 
@@ -401,6 +394,11 @@ docs/examples/canary/promote.sh 100  # full promotion
 ```
 
 **Step 7 — Rollback if SLIs degrade**
+
+Run these commands only if the stable track can safely read all data written by
+the canary and the verified rollback plan permits it. Otherwise stop writes and
+follow the [recovery plan](MIGRATION.md#013-upgrade-notice); the scripts do not
+check the manifest format. The emergency script also uninstalls the canary.
 
 ```bash
 # Non-emergency (graceful, snaps weight to 0):
@@ -419,7 +417,8 @@ After `promote.sh 100` and a final soak:
    helm upgrade gw-stable helm/s3-encryption-gateway \
      --namespace s3-gateway \
      --values helm/s3-encryption-gateway/examples/values-canary-stable.yaml \
-      --set image.tag=0.12.0
+     --values reviewed-stable-values.yaml \
+     --set image.tag=0.13.0-rc5
    ```
 2. Update `docs/examples/canary/traefikservice.yaml` weights back to 100/0
    (stable=100, canary=0) and apply.
@@ -430,34 +429,16 @@ After `promote.sh 100` and a final soak:
 
 ## 5. Interaction with Key Rotation
 
-Key rotation (CFG-1) advances the active KMS key version used to wrap new
-DEKs. It is a two-phase operation: drain old-key-version writes → promote
-new version → old version becomes a read-only dual-read window entry.
+Keep key rotation separate from the traffic shift. After promotion, coordinate
+all remaining writers and retain decrypt access for every object, manifest,
+state envelope and backup, including anything needed for rollback. Do not assume
+a dual-read window automatically makes old replicas able to read new keys.
 
-**Rule: rotation happens on the new colour/track AFTER the traffic flip
-(blue/green) or AFTER full promotion to 100 % (canary). Never before.**
-
-Why: if green advances its active key version before the flip, blue continues
-to wrap DEKs against the now-older version. This is technically safe
-(dual-read window covers it) but causes confusion if blue needs to roll back
-after the flip — blue would be writing DEKs against an older key that has
-been superseded on green.
-
-Post-cutover rotation procedure (see `docs/RUNBOOK.md#admin-api-reference` for the admin API
-endpoints):
-
-```bash
-# On the new colour (green / canary after full promotion):
-# 1. Trigger key rotation via the admin API:
-curl -X POST https://127.0.0.1:8081/admin/keys/rotate \
-  -H "Authorization: Bearer $ADMIN_TOKEN"
-
-# 2. Verify the active version advanced:
-curl https://127.0.0.1:8081/admin/keys/status \
-  -H "Authorization: Bearer $ADMIN_TOKEN"
-
-# 3. The old colour's dual-read window covers old DEKs automatically.
-```
+Follow the [provider-specific rotation procedure](KMS_COMPATIBILITY.md#dual-read-window-and-key-rotation)
+and [admin endpoints](RUNBOOK.md#rotation-endpoints): `/admin/kms/rotate/start`,
+`/status`, and `/commit` form a multi-step workflow where supported. Promotion
+state is process-local; target the intended replicas or coordinate a deployment,
+not arbitrary calls through a load balancer.
 
 Cross-reference: ADR 0007 "Admin API & Key Rotation".
 
@@ -465,26 +446,25 @@ Cross-reference: ADR 0007 "Admin API & Key Rotation".
 
 ## 6. Interaction with Encrypted Multipart Uploads
 
-The gateway encrypts multipart upload (MPU) state in Valkey (ADR 0009). Each
-`CreateMultipartUpload` allocates a Valkey key `mpu:<sha256(uploadId)>` that
-stores the encrypted manifest. `UploadPart` and `CompleteMultipartUpload`
-operations mutate this key.
+The gateway keeps in-flight MPU state in Valkey under `mpu:<sha256(uploadId)>`.
+The encrypted completed-object companion manifest is distinct from that state.
+The shared `mpu:state-key-wrapped` envelope is a recovery dependency; retain it
+and the keys that unwrap it. See [state operations](RUNBOOK.md#valkey-state-at-rest-encryption).
 
 **For blue/green and canary:**
 
 - A single S3 SDK session can issue `CreateMultipartUpload` on the old colour
   and `UploadPart` on the new colour (after the flip/promotion). Both must
   see the same Valkey state — hence the shared external Valkey requirement.
-- Traefik's sticky cookie (`gw-pin`) in the canary topology pins a given
-  session to one backend for the duration of its TCP connection pool lifetime
-  (S3 SDKs keep connections alive for minutes). This reduces Valkey round-trips
-  but **correctness does not depend on stickiness** — only shared Valkey is
-  required.
+- The optional Traefik sticky cookie only affects clients that retain and return
+  it. Do not assume S3 SDKs do so, or that it reduces Valkey calls. Shared state,
+  compatible keys, writer protocols and readers are required independently of
+  stickiness.
 
 **Shared Valkey setup:**
 
-Gateway-managed CORS (`cors.mode: gateway`) makes Valkey authoritative durable
-policy, unlike disposable MPU/cache data. Before rollout, confirm AOF and/or RDB
+Gateway-managed CORS (`cors.mode: gateway`) makes Valkey the authoritative
+policy store. Before rollout, confirm AOF and/or RDB
 persistence on retained storage, take an independent recent backup, and exercise
 a restore. All gateway replicas must use the same external Valkey and switch to
 gateway mode together. A healthy Valkey connection is not evidence that CORS
@@ -501,13 +481,20 @@ backup contract even without blue/green. The in-chart Valkey subchart is a
 development convenience and is not automatically a proven persistent production
 policy store.
 
-Option A — minimal standalone StatefulSet (dev/low-traffic):
+Option A — minimal standalone StatefulSet **for isolated development only**.
+It disables RDB and AOF and provides no TLS; a PVC does not make its state
+durable. It is unsuitable for gateway CORS, production recovery, or a secure
+production MPU store. A development plaintext connection also requires the
+explicit gateway development override documented in [deployment](DEPLOYMENT.md#multipart-upload-state-store-valkey).
 ```bash
 kubectl apply -f docs/examples/bluegreen/external-valkey.yaml
 ```
 
-Option B — production Valkey Cluster or Sentinel (recommended for HA):
-Deploy via your organisation's Valkey/Redis chart and set:
+Option B — a production shared Valkey service: configure TLS, authentication,
+persistence and recovery as required, and provide a gateway-reachable endpoint.
+The shown configuration supplies one address; it does not configure Redis Cluster
+discovery or Sentinel master discovery. Validate the chosen HA topology separately.
+For example:
 ```yaml
 config:
   multipartState:
@@ -527,11 +514,10 @@ Cross-reference: ADR 0009 "Encrypted Multipart Uploads".
 
 ## 7. Interaction with the FIPS Build
 
-Both colours/tracks in a blue/green or canary deployment **must use the same
-build profile**. Running one colour on the standard image and the other on the
-FIPS image (`-tags=fips`, `Dockerfile.fips`) is unsupported and can produce
-decrypt failures if the FIPS build selects a different AES-GCM implementation
-path.
+Use the same reviewed FIPS policy and build profile across tracks. FIPS builds
+have a restricted algorithm set; do not assume a FIPS track can read objects
+written using a non-FIPS algorithm. Test the required historical formats and key
+providers against the destination profile before traffic or rollback.
 
 **Verification:**
 
@@ -541,8 +527,8 @@ kubectl -n s3-gateway get pods -l app.kubernetes.io/name=s3-encryption-gateway \
   -o jsonpath='{range .items[*]}{.metadata.labels.track}{"\t"}{.spec.containers[0].image}{"\n"}{end}'
 ```
 
-Both lines should use the same image base tag (`...:v0.6.x` vs.
-`...:v0.6.x-fips`).
+Confirm both tracks use the intended profile, and verify the actual image digests
+and format compatibility; matching a suffix alone is not evidence of compliance.
 
 Cross-reference: ADR 0005 "FIPS Profile".
 
@@ -550,29 +536,44 @@ Cross-reference: ADR 0005 "FIPS Profile".
 
 ## 8. Observability — Per-Track Dashboards
 
-The `track` label is propagated to:
+The chart adds a `track` target label through monitor relabeling, not through
+the gateway metric definitions. A ServiceMonitor is rendered only when both
+`serviceMonitor.enabled` and `service.enabled` are true. The blue/green examples
+disable the per-release Service and PodMonitor, so they render **neither** monitor
+by default. Enable a PodMonitor for each release, use a dedicated metrics port,
+and configure Prometheus Operator selection and network policy, for example:
 
-- Pod labels → captured by `ServiceMonitor` and `PodMonitor` via the chart's
-  relabel configuration.
-- Prometheus metric labels → use `{track="blue"}` / `{track="canary"}` in
-  PromQL queries.
+```yaml
+metrics:
+  port: 9090
+podMonitor:
+  enabled: true
+  labels: {} # add labels required by your Prometheus selector
+```
+
+The dedicated listener is unauthenticated HTTP; restrict network access. Canary
+releases with per-release Services can instead use ServiceMonitors. Confirm
+targets are UP and that `track` is present before relying on queries. Gateway
+metrics do not necessarily cover auth rejections or every streaming failure;
+use ingress/client observations as additional SLIs.
 
 ### Per-track Prometheus queries
 
 ```prometheus
 # Request rate by track:
-rate(s3_gateway_requests_total{track="canary"}[5m])
+sum(rate(s3_client_requests_total{track="canary"}[5m]))
 
 # Error rate by track:
-rate(s3_gateway_requests_total{track="canary",status=~"5.."}[5m])
-  / rate(s3_gateway_requests_total{track="canary"}[5m])
+sum(rate(s3_client_requests_total{track="canary",status_code=~"5.."}[5m]))
+  / sum(rate(s3_client_requests_total{track="canary"}[5m]))
 
 # p99 latency by track:
 histogram_quantile(0.99,
-  rate(s3_gateway_request_duration_seconds_bucket{track="canary"}[5m]))
+  sum by (le) (rate(http_request_duration_seconds_bucket{track="canary"}[5m])))
 
-# Active MPU sessions (shared Valkey — not per-track):
-s3_gateway_multipart_active_uploads_total
+# Process-local active MPU gauge; increments/decrements may occur on different
+# replicas. Do not use it as an authoritative shared-store inventory:
+gateway_mpu_active_uploads{track="canary"}
 ```
 
 ### Grafana dashboard variable
@@ -582,7 +583,7 @@ Add a `track` variable to your Grafana dashboard:
 ```
 Label: Track
 Type: Query
-Query: label_values(s3_gateway_requests_total, track)
+Query: label_values(s3_client_requests_total, track)
 ```
 
 Then use `{track=~"$track"}` in all panel queries.
@@ -637,18 +638,11 @@ values file and run `helm upgrade`.
 
 **Symptom:** HTTP 500 or `DecryptionError` on GET requests after cutover.
 
-**Root cause:** The active `key_version` in the KMS provider differs between
-the two releases. Green is trying to unwrap DEKs with a different key than
-blue used to wrap them.
-
-**Diagnosis:**
-```bash
-scripts/verify-key-parity.sh gw-blue gw-green
-```
-
-**Fix:** Update the values file to align key versions. The `dualReadWindow`
-setting (default 1) means green can read blue's objects if the key version
-difference is ≤ 1 — but only if the provider and key IDs are the same.
+**Possible causes:** missing retained key/password, provider permissions, state
+envelope, incompatible manifest format, metadata, or key mismatch. Perform the
+manual checks in §2.1 and inspect errors without exposing secrets. Restore the
+required read capability and verify representative objects before switching
+traffic; matching active version numbers or a dual-read setting is not proof.
 
 ### 9.4 Client SDK retries storm during cutover
 
@@ -748,25 +742,24 @@ kubectl patch httproute gateway -n s3-gateway --type=json \
 
 **All stateful invariants from §2 apply identically.**
 
-> **Note:** The chart does not template `HTTPRoute` in v0.6 because
-> controller coverage for weighted `backendRefs` across controllers was still
-> uneven. Promotion to a first-class chart template is filed as
-> `V0.6-OPS-1-followup-gateway-api` for v0.7.
+> **Note:** In 0.13.0 the example is operator-owned; the chart does not template
+> `HTTPRoute`. Validate weighted routing against the chosen controller.
 
 ---
 
 ## 11. Optional: Argo Rollouts / Flagger
 
-For automated metric-driven canary promotion (e.g. auto-promote when error
-rate < 1 % for 5 minutes, auto-rollback otherwise), use Flagger or Argo
-Rollouts.
+For automated metric-driven canary promotion, Flagger or Argo Rollouts may be
+integrated separately. Automatic rollback is unsafe unless format/key
+compatibility has been verified first; disable it when returning to an older
+reader could make already-written objects unreadable.
 
 These tools consume the same Traefik IngressRoute/TraefikService primitives
 described in §4 and drive the weight progression via their own controllers.
 They are not the default because they require installing a controller
 dependency that many operators do not have.
 
-**Quick recipe with Flagger:**
+**Illustrative Flagger configuration (not verified against a live controller):**
 
 ```yaml
 # canary.flagger.yaml (not a chart template — operator-owned)
@@ -833,7 +826,7 @@ the order shown — later overlays take precedence over earlier ones.
 | `values.yaml` | Always — base defaults | Single-replica, info log, TLS off | HPA, PDB, NetworkPolicy, ServiceMonitor |
 | `values.prod.yaml` | Production clusters | 3-replica HA floor, HPA (3–20), PDB (minAvailable: 2), NetworkPolicy, ServiceMonitor, TLS via cert-manager, audit, rate-limit, preStop hook | — |
 | `values.dev.yaml` | Local kind/minikube | Debug log, audit logging, in-cluster Valkey subchart | HPA, PDB, NetworkPolicy, ServiceMonitor |
-| `values.fips.yaml` | FIPS 140-3 regulated environments | FIPS image tag (`latest-fips`), `GOFIPS140=v1.0.0` env var, compliance pod annotations | — |
+| `values.fips.yaml` | FIPS 140-3 regulated environments | FIPS image tag (`0.13.0-rc5-fips`), runtime environment and compliance pod annotations | — |
 
 **Composition order examples:**
 
@@ -871,7 +864,8 @@ helm install gw-blue . \
 **Values not set by any overlay (operator-supplied):**
 
 - `config.backend.accessKey` / `secretKey` / `endpoint`
-- `config.encryption.password` (or `keyManager.*` for KMS)
+- `config.encryption.password` and any `config.encryption.keyManager.*` settings
+- `config.auth.credentials` / gateway credential secrets and shared Valkey/TLS settings
 - `ingress.*` host and TLS secret
 - `certManager.issuer.*`
 
@@ -881,7 +875,7 @@ and the full plan at `docs/plans/V0.6-OPS-2-plan.md`.
 
 ---
 
-## 13. References
+## 15. References
 
 1. Bilgin Ibryam & Roland Huss, *Kubernetes Patterns, 2nd Edition* (O'Reilly, 2023),
    Ch. 3 "Declarative Deployment" — authoritative taxonomy of release strategies.

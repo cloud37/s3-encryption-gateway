@@ -4,13 +4,15 @@
 # Emergency canary rollback script.
 # Snaps traffic back to 100 % stable, 0 % canary immediately, then removes
 # the canary release once in-flight requests have drained.
+# This script does not check key/format compatibility. Do not roll back to an
+# old reader after v3 MPU writes without the verified migration recovery plan.
 #
 # Use this script when:
 #   - Error rate on the canary track exceeds the rollback threshold.
 #   - p99 latency on the canary track exceeds the rollback threshold.
 #   - A critical bug or panic is observed in canary pod logs.
 #
-# For a non-emergency gradual rollback, use:
+# For a non-emergency rollback without uninstalling the canary, use:
 #   docs/examples/canary/promote.sh --rollback
 #
 # USAGE:

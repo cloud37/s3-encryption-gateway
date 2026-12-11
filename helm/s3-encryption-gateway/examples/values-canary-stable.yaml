@@ -17,6 +17,8 @@
 #   3. The ENCRYPTION_PASSWORD / active KMS key_version is identical across
 #      both releases. Key rotation happens AFTER a full promote to 100 %.
 #   4. Both releases' Services are reachable from the Traefik controller.
+#   5. Readers and rollback must be compatible with all formats written by the
+#      canary; see docs/MIGRATION.md before enabling 0.13.0 writes.
 
 # ---------------------------------------------------------------------------
 replicaCount: 3

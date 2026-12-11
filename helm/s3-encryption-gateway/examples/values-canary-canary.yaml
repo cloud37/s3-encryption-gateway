@@ -18,6 +18,8 @@
 #   3. The ENCRYPTION_PASSWORD / active KMS key_version MUST match the
 #      stable release exactly. Do NOT advance the key version before
 #      completing the promote and completing the role-swap.
+#   4. Readers and rollback must be compatible with all formats written by the
+#      canary; see docs/MIGRATION.md before enabling 0.13.0 writes.
 
 # ---------------------------------------------------------------------------
 replicaCount: 2

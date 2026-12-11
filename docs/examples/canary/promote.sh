@@ -4,6 +4,8 @@
 # Canary traffic weight promotion script.
 # Patches the Traefik TraefikService to shift traffic weight from the stable
 # release towards the canary release in configurable steps.
+# This script does not check key/format compatibility. Never return traffic to
+# an old reader after v3 MPU writes without the verified migration recovery plan.
 #
 # USAGE:
 #   ./promote.sh 5              # initial canary split (default start)
@@ -26,7 +28,7 @@
 #        (with the new image tag)
 #      - Update traefikservice.yaml to reference the new stable Service name.
 #      - helm uninstall gw-canary
-#   2. Advance the active KMS key version (CFG-1 rotation procedure).
+#   2. If desired, coordinate key rotation separately per the key-management guide.
 #
 # See docs/OPS_DEPLOYMENT.md §4 for the complete procedure.
 set -euo pipefail
@@ -94,13 +96,13 @@ elif [[ "$CANARY_WEIGHT" -eq 100 ]]; then
   echo "  Next steps:"
   echo "    1. Observe SLIs for a final soak window (≥ 15 min)."
   echo "    2. Perform the role-swap: update gw-stable to the new image."
-  echo "    3. Advance the KMS key version (CFG-1 rotation procedure)."
-  echo "    4. helm uninstall gw-canary -n ${NS}"
+  echo "    3. Return traffic to the verified upgraded stable service."
+  echo "    4. Uninstall canary after draining; coordinate any key rotation separately."
 else
   echo "  Observe canary SLI for the soak window before the next step."
   echo ""
   echo "  Prometheus query (canary p99 latency):"
-  echo "    histogram_quantile(0.99, rate(s3_gateway_request_duration_seconds_bucket{track=\"canary\"}[5m]))"
+  echo "    histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{track=\"canary\"}[5m])))"
   echo ""
   NEXT_WEIGHTS=(5 25 50 100)
   for w in "${NEXT_WEIGHTS[@]}"; do

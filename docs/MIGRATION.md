@@ -1,9 +1,10 @@
 # Re-encryption & Migration Guide
 
-> **`s3eg-migrate` has been removed.** The offline migration tool that accessed
-> the S3 backend directly has been replaced by the **GET-through-gateway →
-> PUT-through-gateway** pattern using any standard S3 client. The read-only
-> audit commands are available via `s3eg-cli` (see [Audit Tool](#audit-tool-s3eg-cli)).
+> **The offline migration functionality has been removed.** The `s3eg-migrate`
+> binary remains as a deprecated shim that prints guidance and exits with an
+> error; it does not migrate data. Use **GET-through-gateway → PUT-through-gateway**
+> with a standard S3 client. Read-only audit commands are available via `s3eg-cli`
+> (see [Audit Tool](#audit-tool-s3eg-cli)).
 
 ## Overview
 
@@ -54,7 +55,7 @@ prerequisites. Plan a coordinated upgrade rather than a rolling mix of old and
 new writers.
 
 **If the currently deployed version is earlier than `0.12.0-rc1`, these full
-instructions remain mandatory when upgrading directly to `0.12.3`.** The
+instructions remain mandatory when upgrading directly to `0.12.3` or `0.13.0`.** The
 0.12 patch releases retain the format, state-v2 writer, KDF-limit, rollback,
 and location-binding requirements below. Version `0.12.1` restored
 authenticated HTTPS upload compatibility and fixed the Helm chart's default
@@ -83,9 +84,10 @@ destinations or recover deleted sources. See the
 [0.12.3 changelog](../CHANGELOG.md) and the
 [copy-source deployment and recovery guidance](DEPLOYMENT.md#url-encoded-copy-sources-gh-346).
 
-The procedure also applies when upgrading from the stable `0.11.10` release or
-any `0.12.0` release candidate. The stable release no longer carries the
-release-candidate restriction, but the format and rollback constraints remain.
+For an installation already on a `0.12.0` release candidate, review which steps
+were already completed and follow any outstanding state-writer, format and rollback
+requirements; do not blindly repeat the writer switch. The stable release no longer
+carries the release-candidate restriction, but those constraints remain.
 
 1. Ensure build and runtime environments use Go 1.27.1 or later.
 2. Before enabling chunked v2 writers, drain v1-only readers. Once v2 objects
@@ -115,9 +117,9 @@ release-candidate restriction, but the format and rollback constraints remain.
 
 ### Temporary spool storage for Helm deployments
 
-**Configure a writable spool volume before upgrading the image to `0.12.0`.**
-The chart sets `securityContext.readOnlyRootFilesystem: true` and does not
-provide a writable temporary volume by default. The `0.12.0` gateway creates a
+**The published `0.12.0` chart needs an explicit writable spool volume.**
+That chart sets `securityContext.readOnlyRootFilesystem: true` and does not
+provide a writable temporary volume by default. The gateway creates a
 temporary file to verify signed SigV4 payloads before dispatch, even for an
 empty-body GET such as ListObjects. Without a writable spool directory,
 authenticated S3 requests can return HTTP 500 `InternalError` while `/ready`
@@ -146,19 +148,17 @@ per gateway process. After rollout, verify a signed ListObjects request through
 the gateway as well as `/ready`.
 
 Charts `0.12.1` and later provide the `/tmp` `emptyDir` and spool setting by default,
-so this specific workaround is unnecessary when installing or upgrading with
-the `0.12.3` chart. Existing `extraVolumeMounts` entries at `/tmp` take
+so this specific workaround is unnecessary with the `0.12.3` or `0.13.0` chart.
+Existing `extraVolumeMounts` entries at `/tmp` take
 precedence; keep them writable. The explicit values above remain necessary for
 the published `0.12.0` chart. They do not replace any of the coordinated
 upgrade steps above for installations earlier than `0.12.0-rc1`.
 
-For a Helm-managed upgrade, install or upgrade the chart at `0.12.0` and use
-the image tag `0.12.0` (or `0.12.0-fips` with the FIPS values overlay). Keep
-the existing encryption password/key-manager and backend credentials unchanged.
-The state-v2 writer switch is intentionally a separate second upgrade as
-described in step 3 above. After rollout, verify `/ready` (or one of the
-S3-compatible readiness aliases) and confirm that all replicas report the same
-Valkey MPU writer capability before restoring normal traffic.
+For the historical `0.12.0` chart/image combination, the writer switch was a
+separate second upgrade as described in step 3. For a direct 0.13.0 upgrade,
+follow both the coordinated writer procedure and the 0.13 notice above; select
+the intended reviewed chart/image, retain required keys and credentials, and
+verify readiness plus the Valkey writer capability before restoring traffic.
 
 The detailed procedures below remain the authoritative instructions for each
 change.

@@ -4,10 +4,11 @@
 # Deploy this ONCE in a dedicated namespace (e.g. mpu-state) so both
 # colour releases can share it.
 #
-# IMPORTANT: This is a minimal example for development and low-traffic
-# production. For high-availability production use, deploy a Valkey cluster
-# (Valkey Cluster mode or Sentinel) and reference it in both chart releases'
-# config.multipartState.valkey.addr values.
+# IMPORTANT: Isolated development only. RDB and AOF are disabled and there is
+# no TLS or authentication; the PVC does not provide durable state by itself.
+# Never use this for gateway-managed CORS policy, production recovery or as a
+# secure production MPU store. Use a reviewed shared, TLS-protected deployment.
+# The gateway's single address setting does not configure Sentinel discovery.
 #
 # USAGE:
 #   kubectl create namespace mpu-state
