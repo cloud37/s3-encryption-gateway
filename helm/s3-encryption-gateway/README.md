@@ -170,6 +170,7 @@ config:
 | `config.backend.postInlineTagging` | `supported` or `unsupported` POST inline tagging, restart required | `""` |
 | `config.backend.useSSL` | Selects HTTPS for scheme-less backend endpoints; explicit `http://` or `https://` endpoint schemes take precedence | `"true"` |
 | `config.backend.usePathStyle` | Use path-style bucket addressing | `"false"` |
+| `config.backend.forceHttp1` | Force backend HTTP/1.1; restart required | `"true"` |
 
 Empty or `auto` metadata profiles preserve provider defaults; `compact` uses
 existing base64url compaction without changing provider limits. Empty or
@@ -1469,6 +1470,12 @@ to augment system roots. Use `valueFrom` for secret/config-map references.
 it is unsafe and intended only for local diagnostics. Mount the CA with the
 chart's `extraVolumes` and `extraVolumeMounts`, then restart the gateway after
 changes.
+
+`config.backend.forceHttp1.value` defaults to `"true"`, selecting HTTP/1.1 for
+backend requests only. On upgrade, set it to `"false"` to retain normal protocol
+negotiation; HTTP/2-only backends require this opt-out. Changes require a restart.
+TLS verification is unchanged;
+see [performance troubleshooting](../../docs/PERFORMANCE.md#slow-backend-http2-uploads).
 
 ## Security Best Practices
 

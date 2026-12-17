@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Backend HTTP/1.1 transport selection for slow HTTP/2 backends (GH-462), with
+  YAML, environment and Helm configuration.
+
+### Changed
+
+- Backend requests now default to HTTP/1.1. On upgrade, set
+  `backend.force_http1: false`, `BACKEND_FORCE_HTTP1=false`, or Helm
+  `config.backend.forceHttp1.value` to `"false"` to retain normal protocol
+  negotiation (required for HTTP/2-only backends). Restart after changing the
+  setting; TLS verification is unchanged.
+
 ## [0.13.0] — 2026-12-11
 
 This release carries forward the changes in 0.13.0-rc1 through rc5. Review the

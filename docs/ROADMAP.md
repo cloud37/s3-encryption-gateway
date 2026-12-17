@@ -24,6 +24,11 @@ AWS KMS, Azure Key Vault, GCP Cloud KMS, and a Kubernetes Operator remain possib
 future work. OpenBao/HashiCorp Vault Transit and local envelope keys are already
 supported; see [key management](KMS_COMPATIBILITY.md).
 
+HTTP/2 backend upload performance investigation ([#462](https://github.com/cloud37/s3-encryption-gateway/issues/462))
+is backlog work: measure stream and connection flow control and evaluate bounded
+HTTP/2 connection pooling or other changes against representative workloads.
+The HTTP/1.1 default is a mitigation, not a substitute for that investigation.
+
 ## Historical Planning
 
 Earlier milestone proposals and implementation decisions remain in

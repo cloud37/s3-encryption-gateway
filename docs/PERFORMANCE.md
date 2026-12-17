@@ -257,6 +257,40 @@ and [migration](MIGRATION.md).
 | Network/backend | Flat throughput, upstream throttling | Measure backend baseline and traffic amplification |
 | Spool/disk | 503 SlowDown/admission pressure | Size process aggregate budget and node ephemeral storage |
 
+### Slow backend HTTP/2 uploads
+
+If individual PUTs or multipart parts are slow despite low CPU use, compare a
+direct backend upload with matched single and concurrent uploads through the
+gateway. A single backend TCP connection and `app_limited` in `ss -tmi` can be
+consistent with HTTP/2 flow-control stalls, but neither confirms the negotiated
+protocol or the cause. Receiver-side HTTP/2 SETTINGS and WINDOW_UPDATE behavior,
+RTT, spool/disk activity, and upstream throttling can all matter.
+
+HTTP/1.1 is the default for backend traffic as a mitigation for slow HTTP/2
+uploads. To allow normal protocol negotiation instead, set
+`backend.force_http1: false` or `BACKEND_FORCE_HTTP1=false` and restart. In Helm:
+
+```yaml
+config:
+  backend:
+    forceHttp1:
+      value: "false"
+```
+
+This affects gateway-to-backend requests, not inbound clients; HTTPS certificate
+verification remains unchanged. HTTP/1.1 may use more connections and TLS
+handshakes and is not suitable for an HTTP/2-only backend, which must opt out of
+the default. Compare both modes on the actual workload rather than assuming
+HTTP/1.1 is always faster.
+
+On versions without this setting, `GODEBUG=http2client=0` disables Go's HTTP/2
+client process-wide. With the Helm chart use `extraEnv`; for the FIPS overlay
+combine settings in one `GODEBUG` value, `fips140=on,http2client=0`, preserving
+any other required GODEBUG options. Diagnostic `http2debug=2` frame logs can
+contain sensitive request details and affect performance; restrict and protect
+them. See the [roadmap](ROADMAP.md#longer-term-directions) for further HTTP/2
+performance investigation.
+
 ### Historical sizing evidence
 
 Local workstation spike-profile measurements (100 KiB objects, MinIO, 60 seconds)

@@ -50,6 +50,17 @@ grep -q 'name: BACKEND_TLS_CA_FILE' <<<"$TLS_FROM" || { echo "✗ valueFrom CA e
 grep -q 'name: BACKEND_TLS_INSECURE_SKIP_VERIFY' <<<"$TLS_FROM" || { echo "✗ valueFrom skip env missing"; exit 1; }
 echo "✓ direct and valueFrom TLS env names rendered"
 
+# GH-462: backend HTTP protocol is emitted for default, direct and valueFrom settings.
+HTTP1_DEFAULT=$(helm template test "$CHART_DIR")
+grep -A1 'name: BACKEND_FORCE_HTTP1' <<<"$HTTP1_DEFAULT" | grep -q 'value: "true"' || { echo "✗ default HTTP/1 setting missing"; exit 1; }
+HTTP1_DIRECT=$(helm template test "$CHART_DIR" --set-string config.backend.forceHttp1.value=false)
+grep -A1 'name: BACKEND_FORCE_HTTP1' <<<"$HTTP1_DIRECT" | grep -q 'value: "false"' || { echo "✗ HTTP/2 opt-out missing"; exit 1; }
+HTTP1_FROM=$(helm template test "$CHART_DIR" \
+  --set config.backend.forceHttp1.valueFrom.configMapKeyRef.name=backend-protocol \
+  --set config.backend.forceHttp1.valueFrom.configMapKeyRef.key=force-http1)
+grep -A5 'name: BACKEND_FORCE_HTTP1' <<<"$HTTP1_FROM" | grep -q 'name: backend-protocol' || { echo "✗ HTTP/1 valueFrom missing"; exit 1; }
+echo "✓ backend HTTP/1 default, direct and valueFrom rendered"
+
 if helm template test "$CHART_DIR" \
   --set config.backend.accessKey.value=test-access-key \
   --set config.backend.secretKey.value=test-secret-key \

@@ -146,6 +146,7 @@ spec:
         {{- end }}
         {{- include "s3-encryption-gateway.envVar" (dict "name" "BACKEND_USE_SSL" "value" .Values.config.backend.useSSL.value "valueFrom" .Values.config.backend.useSSL.valueFrom) | nindent 8 }}
          {{- include "s3-encryption-gateway.envVar" (dict "name" "BACKEND_USE_PATH_STYLE" "value" .Values.config.backend.usePathStyle.value "valueFrom" .Values.config.backend.usePathStyle.valueFrom) | nindent 8 }}
+         {{- include "s3-encryption-gateway.envVar" (dict "name" "BACKEND_FORCE_HTTP1" "value" .Values.config.backend.forceHttp1.value "valueFrom" .Values.config.backend.forceHttp1.valueFrom) | nindent 8 }}
          {{- if or .Values.config.backend.tls.caFile.value .Values.config.backend.tls.caFile.valueFrom }}
          {{- include "s3-encryption-gateway.envVar" (dict "name" "BACKEND_TLS_CA_FILE" "value" .Values.config.backend.tls.caFile.value "valueFrom" .Values.config.backend.tls.caFile.valueFrom) | nindent 8 }}
          {{- end }}

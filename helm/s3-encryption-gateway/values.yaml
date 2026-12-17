@@ -291,6 +291,10 @@ config:
       value: "true"
     usePathStyle:
       value: "false"
+    # Set to false to allow HTTP/2 negotiation; restart required.
+    forceHttp1:
+      value: "true"
+      valueFrom: {}
     tls:
       caFile:
         value: ""
