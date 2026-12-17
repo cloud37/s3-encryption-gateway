@@ -149,7 +149,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/api/utils_bucket_management_test.go:64` | G401 | Test fixture | test expected S3 header |
 | `internal/audit/sink.go:283` | G402 | Production | operator-only diagnostic opt-in emits WARN; secure default verifies chain and hostname |
 | `internal/audit/sink.go:479` | G304 | Production | operator-controlled directory/path; no-follow exclusive creation and inode/type/mode revalidation precede writes |
-| `internal/config/config.go:2142` | G703 | Production | AUTH_CREDENTIALS_FILE is operator-selected; HTTP requests cannot choose its path |
+| `internal/config/config.go:2151` | G703 | Production | AUTH_CREDENTIALS_FILE is operator-selected; HTTP requests cannot choose its path |
 | `internal/crypto/engine.go:147` | G115 | Production | field count was checked above |
 | `internal/crypto/engine.go:1953` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
 | `internal/crypto/engine.go:2019` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
@@ -166,7 +166,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/crypto/range_optimization.go:252` | G115 | Production | ChunkCount was bounded by MaxInt64 above |
 | `internal/crypto/range_optimization.go:377` | G115 | Production | size was bounded by MaxInt64 above |
 | `internal/mpu/state.go:662` | G402 | Production | operator-only diagnostic opt-in with ERROR warning above; default requires authenticated TLS |
-| `internal/s3/backend_transport.go:27` | G402 | Production | explicit operator-controlled diagnostic configuration; startup emits a warning |
+| `internal/s3/backend_transport.go:32` | G402 | Production | explicit operator-controlled diagnostic configuration; startup emits a warning |
 | `internal/s3/client_bench_test.go:54` | G404 | Test fixture | deterministic benchmark fault timing only; never keys, tokens, or authorization |
 | `internal/s3/retry.go:46` | G115 | Production | n>0; modulo result is less than n<=MaxInt64; jitter only, not key material |
 | `test/conformance/passthrough_headers_test.go:245` | G401 | Test fixture | S3 Content-MD5 compatibility header |

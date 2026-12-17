@@ -307,7 +307,7 @@ func (f *ClientFactory) GetClientWithSessionCredentials(accessKey, secretKey, to
 		awsconfig.WithResponseChecksumValidation(aws.ResponseChecksumValidationWhenRequired),
 	}
 	if f.httpTransport == nil {
-		transport, err := NewBackendHTTPTransport(f.baseConfig.TLS)
+		transport, err := NewBackendHTTPTransport(f.baseConfig.TLS, f.baseConfig.ForceHTTP1)
 		if err != nil {
 			return nil, fmt.Errorf("build backend HTTP transport: %w", err)
 		}

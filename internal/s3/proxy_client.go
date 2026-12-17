@@ -46,7 +46,7 @@ func NewProxyClient(cfg *config.BackendConfig) (*ProxyClient, error) {
 		return nil, fmt.Errorf("invalid backend endpoint: %w", err)
 	}
 
-	transport, err := NewBackendHTTPTransport(cfg.TLS)
+	transport, err := NewBackendHTTPTransport(cfg.TLS, cfg.ForceHTTP1)
 	if err != nil {
 		return nil, fmt.Errorf("build backend HTTP transport: %w", err)
 	}

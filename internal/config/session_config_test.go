@@ -144,6 +144,7 @@ func TestGH353SessionConfig_RestartOnlyTransport(t *testing.T) {
 		"azure":       func(c *Config) { c.Backend.Azure.AccountName = "other" },
 		"ssl":         func(c *Config) { c.Backend.UseSSL = true },
 		"path_style":  func(c *Config) { c.Backend.UsePathStyle = true },
+		"force_http1": func(c *Config) { c.Backend.ForceHTTP1 = true },
 		"ca":          func(c *Config) { c.Backend.TLS.CAFile = "other" },
 		"insecure":    func(c *Config) { c.Backend.TLS.InsecureSkipVerify = true },
 		"trust":       func(c *Config) { c.Server.TrustedProxies = []string{"127.0.0.1/32"} },

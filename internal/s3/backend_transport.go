@@ -13,12 +13,17 @@ import (
 // NewBackendHTTPTransport builds the transport used for backend HTTP traffic.
 // The caller owns the returned transport and may tune operation-specific
 // timeout fields before first use.
-func NewBackendHTTPTransport(cfg config.BackendTLSConfig) (*http.Transport, error) {
+func NewBackendHTTPTransport(cfg config.BackendTLSConfig, forceHTTP1 bool) (*http.Transport, error) {
 	base, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return nil, fmt.Errorf("http.DefaultTransport is not an *http.Transport")
 	}
 	transport := base.Clone()
+	if forceHTTP1 {
+		protocols := new(http.Protocols)
+		protocols.SetHTTP1(true)
+		transport.Protocols = protocols
+	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12, CipherSuites: []uint16{
 		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
