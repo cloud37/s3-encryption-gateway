@@ -260,6 +260,35 @@ spec:
           value: {{ join "," $keyParts | quote }}
         {{- end }}
         {{- end }}
+        {{- if eq .Values.config.encryption.keyManager.provider.value "openbao" }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_ADDR" "value" .Values.config.encryption.keyManager.openbao.address.value) | nindent 8 }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_TRANSIT_PATH" "value" .Values.config.encryption.keyManager.openbao.transitPath.value) | nindent 8 }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_TRANSIT_KEY_NAME" "value" .Values.config.encryption.keyManager.openbao.keyName.value) | nindent 8 }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_AUTH_METHOD" "value" .Values.config.encryption.keyManager.openbao.auth.method.value) | nindent 8 }}
+        {{- if .Values.config.encryption.keyManager.openbao.namespace }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_NAMESPACE" "value" .Values.config.encryption.keyManager.openbao.namespace.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.auth.token }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_TOKEN" "value" .Values.config.encryption.keyManager.openbao.auth.token.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.auth.role }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_AUTH_ROLE" "value" .Values.config.encryption.keyManager.openbao.auth.role.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.auth.roleId }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_ROLE_ID" "value" .Values.config.encryption.keyManager.openbao.auth.roleId.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.auth.secretId }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_SECRET_ID" "value" .Values.config.encryption.keyManager.openbao.auth.secretId.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.tls }}
+        {{- if .Values.config.encryption.keyManager.openbao.tls.caCert }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_CACERT" "value" .Values.config.encryption.keyManager.openbao.tls.caCert.value) | nindent 8 }}
+        {{- end }}
+        {{- if .Values.config.encryption.keyManager.openbao.tls.insecureSkipVerify }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "OPENBAO_SKIP_VERIFY" "value" .Values.config.encryption.keyManager.openbao.tls.insecureSkipVerify.value) | nindent 8 }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
         {{- end }}
         {{- include "s3-encryption-gateway.envVar" (dict "name" "SERVER_READ_TIMEOUT" "value" .Values.config.server.readTimeout.value "valueFrom" .Values.config.server.readTimeout.valueFrom) | nindent 8 }}
         {{- include "s3-encryption-gateway.envVar" (dict "name" "SERVER_WRITE_TIMEOUT" "value" .Values.config.server.writeTimeout.value "valueFrom" .Values.config.server.writeTimeout.valueFrom) | nindent 8 }}

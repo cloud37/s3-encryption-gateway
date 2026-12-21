@@ -1044,7 +1044,7 @@
                       "properties": {
                         "value": {
                           "type": ["string", "null"],
-                           "enum": ["cosmian", "hsm-stub", "self_contained", "memory", null],
+                           "enum": ["cosmian", "hsm-stub", "self_contained", "memory", "openbao", null],
                            "description": "KMS provider identifier. Extend enum as new providers land."
                         }
                       }
@@ -1128,6 +1128,37 @@
                           "description": "List of AES-256 KEK entries. The chart synthesises SELF_CONTAINED_AES_KEY_V{version} env vars and the SELF_CONTAINED_AES_KEYS composite string automatically. Leave empty ([]) when not using the aes provider.",
                           "items": { "$ref": "#/$defs/selfContainedAESKeyEntry" }
                         }
+                      }
+                    }
+                  }
+                },
+                "openbao": {
+                  "type": "object",
+                  "description": "OpenBao/Vault KMS provider configuration.",
+                  "properties": {
+                    "address":     { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "OpenBao/Vault address, e.g. https://bao.example.com:8200" },
+                    "namespace":   { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "OpenBao namespace, if omitted, root" },
+                    "transitPath": { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "The mountpath of the transit engine." },
+                    "keyName":     { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "The transit key name." },
+                    "auth":        {
+                      "type": "object",
+                      "description": "Authentication configuration with the OpenBao/Vault cluster.",
+                      "additionalProperties": false,
+                      "properties": {
+                        "method":       { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Authentication method: kubernetes, token or approle" },
+                        "role":         { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Role to authenticate with, e.g. s3-encryption-gateway" },
+                        "token":        { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Token, e.g. env:OPENBAO_TOKEN" },
+                        "roleId":       { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Role id for approle authentication" },
+                        "secretId":     { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Secret id for approle authentication" }
+                      }
+                    },
+                    "tls":        {
+                      "type": "object",
+                      "description": "CA key information to verify the serverconnection with",
+                      "additionalProperties": false,
+                      "properties": {
+                        "caCert":             { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Path to the CA chain file in PEM format" },
+                        "insecureSkipVerify": { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Unsafe diagnostic mode; disables certificate verification." }
                       }
                     }
                   }
@@ -1577,7 +1608,7 @@
                     "properties": {
                       "provider": {
                         "properties": {
-                          "value": { "type": "string", "enum": ["cosmian", "hsm-stub", "self_contained", "memory"] }
+                          "value": { "type": "string", "enum": ["cosmian", "hsm-stub", "self_contained", "memory", "openbao"] }
                         }
                       }
                     }
