@@ -32,7 +32,7 @@ require (
 	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/perf v0.0.0-20261209194708-331cfee220ce
 	golang.org/x/sys v0.51.0
 	gopkg.in/yaml.v3 v3.0.1
