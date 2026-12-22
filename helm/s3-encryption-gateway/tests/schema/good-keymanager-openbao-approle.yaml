@@ -17,7 +17,7 @@ config:
         auth:
           method:
             value: "approle"
-          tokenId:
+          roleId:
             value: "00000000-0000-4000-8000-000000000000"
           secretId:
             value: "00000000-0000-4000-8000-000000000001"
