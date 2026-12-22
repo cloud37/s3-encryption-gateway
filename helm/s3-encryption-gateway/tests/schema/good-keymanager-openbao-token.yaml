@@ -1,0 +1,21 @@
+# good-keymanager-openbao-token.yaml
+# keymanager enabled with openbao provider and token auth
+config:
+  encryption:
+    keyManager:
+      enabled:
+        value: "true"
+      provider:
+        value: "openbao"
+      openbao:
+        address:
+          value: "https://openbao.openbao-production:8200"
+        transitPath:
+          value: "transit"
+        keyName:
+          value: "s3-encryption-gateway"
+        auth:
+          method:
+            value: "token"
+          token:
+            value: "abc123"
