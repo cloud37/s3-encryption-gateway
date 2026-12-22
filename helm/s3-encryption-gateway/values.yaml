@@ -530,7 +530,7 @@ config:
           #  value: blah
         tls:
           # file location of a ca_cert pem file
-          # ca_cert: ""
+          # caCert: ""
           insecureSkipVerify:
             value: "false"
 
