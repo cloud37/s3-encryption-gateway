@@ -1,0 +1,23 @@
+# good-keymanager-openbao-token.yaml
+# keymanager enabled with openbao provider and approle auth
+config:
+  encryption:
+    keyManager:
+      enabled:
+        value: "true"
+      provider:
+        value: "openbao"
+      openbao:
+        address:
+          value: "https://openbao.openbao-production:8200"
+        transitPath:
+          value: "transit"
+        keyName:
+          value: "s3-encryption-gateway"
+        auth:
+          method:
+            value: "approle"
+          roleId:
+            value: "00000000-0000-4000-8000-000000000000"
+          secretId:
+            value: "00000000-0000-4000-8000-000000000001"

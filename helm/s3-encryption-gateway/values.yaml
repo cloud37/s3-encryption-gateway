@@ -505,6 +505,36 @@ config:
             #       key: master_key_v2
             []
 
+      openbao:
+        address:
+          # e.g. value: "https://openbao.openbao-production:8200"
+          value: ""
+        #namespace:
+        #  value: ""
+        transitPath:
+          value: "transit"
+        keyName:
+          value: ""
+        auth:
+          method:
+            # can be "token", "kubernetes" or "approle"
+            # kubernetes requires a role, token a token, approle a roleId and a secretId
+            value: "token"
+          #token:
+          #  value: "abc123"
+          #role:
+          #  value: s3-encryption-gateway
+          #roleId:
+          #  value: blah
+          #secretId:
+          #  value: blah
+        tls:
+          # file location of a ca_cert pem file
+          # caCert: ""
+          insecureSkipVerify:
+            value: "false"
+
+
     kdf:
       # KDF algorithm: "pbkdf2-sha256" (default, FIPS-compatible) or "argon2id" (V1.0-CRYPTO-1).
       # Set via ENCRYPTION_KDF_ALGORITHM env var.
