@@ -14,6 +14,7 @@ re-encryption, and controlled recovery. Key source/rotation setup lives in
 
 ## Contents
 
+- [Unreleased backend protocol change](#unreleased-backend-protocol-change)
 - [0.13 upgrade notice](#013-upgrade-notice)
 - [0.12 coordinated upgrade](#012-upgrade-notice-including-0123)
 - [Location binding](#object-location-binding)
@@ -25,6 +26,15 @@ re-encryption, and controlled recovery. Key source/rotation setup lives in
 
 **Never use an in-place no-op sync as proof of re-encryption.** Preserve original
 bytes, complete metadata, manifests, and keys before any recovery procedure.
+
+## Unreleased backend protocol change
+
+The upcoming GH-462 change defaults backend requests to HTTP/1.1 instead of
+normal protocol negotiation. Before upgrading, set `backend.force_http1: false`
+or `BACKEND_FORCE_HTTP1=false` to preserve the previous behavior; Helm users can
+set `config.backend.forceHttp1.value` to `"false"`. HTTP/2-only backends require
+this opt-out. The change affects backend traffic only and requires a restart.
+See [backend transport guidance](DEPLOYMENT.md#backend-tls-trust).
 
 ## 0.13 upgrade notice
 

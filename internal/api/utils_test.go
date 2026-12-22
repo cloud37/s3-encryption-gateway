@@ -88,6 +88,39 @@ func TestForwardToBackend_CustomCATrust(t *testing.T) {
 	}
 }
 
+func TestGH462ForwardToBackendProtocol(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		force bool
+		want  string
+	}{{"http2_allowed", false, "HTTP/2.0"}, {"http1_forced", true, "HTTP/1.1"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			protocol := make(chan string, 1)
+			backend := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				protocol <- r.Proto
+				w.WriteHeader(http.StatusOK)
+			}))
+			backend.EnableHTTP2 = true
+			backend.StartTLS()
+			defer backend.Close()
+			ca := t.TempDir() + "/ca.pem"
+			if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: backend.Certificate().Raw}), 0600); err != nil {
+				t.Fatal(err)
+			}
+			h := forwardingHandler(backend.URL, true, config.BackendTLSConfig{CAFile: ca})
+			h.config.Backend.ForceHTTP1 = tc.force
+			resp, err := h.forwardToBackend(httptest.NewRequest(http.MethodGet, "/bucket?cors", nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if got := <-protocol; got != tc.want {
+				t.Fatalf("protocol = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestHandlePassthrough_RedirectNotFollowed(t *testing.T) {
 	const requestBody = "sensitive configuration body must not be replayed"
 	const responseBody = "<Error><Code>TemporaryRedirect</Code></Error>"

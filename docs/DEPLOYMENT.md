@@ -140,6 +140,7 @@ backend:
   access_key: "<backend access key>"
   secret_key: "<backend secret key>"
   use_path_style: true
+  force_http1: true # default; set false to allow HTTP/2 negotiation
   tls:
     ca_file: /etc/gateway/backend-ca.pem
 ```
@@ -164,6 +165,13 @@ issuing CA and preserves hostname checks; restart after trust changes. Explicit
 insecure_skip_verify disables verification for diagnostics only. TLS settings
 cannot secure plain HTTP. Configure final endpoint/region; passthrough redirects
 are returned rather than followed/replayed to another destination.
+
+`backend.force_http1` / `BACKEND_FORCE_HTTP1` defaults to true, restricting
+backend traffic to HTTP/1.1. On upgrade, deployments using default protocol
+negotiation will switch to HTTP/1.1; set `backend.force_http1: false` or
+`BACKEND_FORCE_HTTP1=false` to retain normal negotiation (required for an
+HTTP/2-only backend). Changes require a restart. This does not disable TLS or
+change certificate verification. See [HTTP/2 upload troubleshooting](PERFORMANCE.md#slow-backend-http2-uploads).
 
 ## Frontend Access-Key Policies
 

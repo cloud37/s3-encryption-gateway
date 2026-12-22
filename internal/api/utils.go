@@ -288,7 +288,7 @@ func (h *Handler) forwardToBackend(r *http.Request) (*http.Response, error) {
 
 	transport := h.proxyTransport
 	if transport == nil {
-		transport, err = backends3.NewBackendHTTPTransport(h.config.Backend.TLS)
+		transport, err = backends3.NewBackendHTTPTransport(h.config.Backend.TLS, h.config.Backend.ForceHTTP1)
 		if err != nil {
 			return nil, fmt.Errorf("build backend transport: %w", err)
 		}

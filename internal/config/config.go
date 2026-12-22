@@ -158,6 +158,7 @@ type BackendConfig struct {
 	PostInlineTagging string           `yaml:"post_inline_tagging" env:"BACKEND_POST_INLINE_TAGGING"`
 	UseSSL            bool             `yaml:"use_ssl" env:"BACKEND_USE_SSL"`
 	UsePathStyle      bool             `yaml:"use_path_style" env:"BACKEND_USE_PATH_STYLE"`
+	ForceHTTP1        bool             `yaml:"force_http1" env:"BACKEND_FORCE_HTTP1"`
 	TLS               BackendTLSConfig `yaml:"tls"`
 	// Compatibility options for backends with metadata restrictions
 	FilterMetadataKeys []string `yaml:"filter_metadata_keys" env:"BACKEND_FILTER_METADATA_KEYS"` // Comma-separated list of metadata keys to filter out
@@ -1159,9 +1160,10 @@ func LoadConfig(path string) (*Config, error) {
 			},
 		},
 		Backend: BackendConfig{
-			Endpoint: "", // Leave empty for AWS default, or set for any S3-compatible endpoint
-			Region:   "us-east-1",
-			UseSSL:   true,
+			Endpoint:   "", // Leave empty for AWS default, or set for any S3-compatible endpoint
+			Region:     "us-east-1",
+			UseSSL:     true,
+			ForceHTTP1: true,
 			Retry: BackendRetryConfig{
 				Mode:           DefaultBackendRetryMode,
 				MaxAttempts:    DefaultBackendRetryMaxAttempts,
@@ -1343,6 +1345,13 @@ func loadFromEnv(config *Config) error {
 			return fmt.Errorf("invalid BACKEND_USE_SSL %q: %w", v, err)
 		}
 		config.Backend.UseSSL = useSSL
+	}
+	if v, ok := os.LookupEnv("BACKEND_FORCE_HTTP1"); ok {
+		forceHTTP1, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("invalid BACKEND_FORCE_HTTP1 %q: %w", v, err)
+		}
+		config.Backend.ForceHTTP1 = forceHTTP1
 	}
 	if v := os.Getenv("BACKEND_TLS_CA_FILE"); v != "" {
 		config.Backend.TLS.CAFile = v
@@ -3137,7 +3146,7 @@ func ValidateConstructionTimeReload(old, next *Config) error {
 	if a.AccessKey != b.AccessKey || a.SecretKey != b.SecretKey || a.SessionToken != b.SessionToken {
 		return fmt.Errorf("backend credentials cannot be changed during hot reload")
 	}
-	if a.Endpoint != b.Endpoint || a.Region != b.Region || a.Provider != b.Provider || a.Type != b.Type || a.Azure != b.Azure || a.UseSSL != b.UseSSL || a.UsePathStyle != b.UsePathStyle || a.TLS != b.TLS {
+	if a.Endpoint != b.Endpoint || a.Region != b.Region || a.Provider != b.Provider || a.Type != b.Type || a.Azure != b.Azure || a.UseSSL != b.UseSSL || a.UsePathStyle != b.UsePathStyle || a.ForceHTTP1 != b.ForceHTTP1 || a.TLS != b.TLS {
 		return fmt.Errorf("backend transport cannot be changed during hot reload")
 	}
 	if !stringSlicesEqual(old.Server.TrustedProxies, next.Server.TrustedProxies) || old.TLS != next.TLS {

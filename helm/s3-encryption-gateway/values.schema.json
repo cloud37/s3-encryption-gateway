@@ -996,6 +996,7 @@
             "postInlineTagging":    { "allOf": [{ "$ref": "#/$defs/configValue" }, { "properties": { "value": { "enum": ["", "supported", "unsupported"] } } }], "description": "POST inline tagging support declaration; restart required." },
             "useSSL":               { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Use TLS for backend connections (\\\"true\\\"/\\\"false\\\")." },
             "usePathStyle":         { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Force path-style S3 URLs (required for MinIO, Ceph, etc.)." },
+            "forceHttp1":           { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Force HTTP/1.1 for backend requests; restart required." },
             "tls": {
               "type": "object",
               "additionalProperties": false,
