@@ -1064,6 +1064,8 @@ type ListSizeTranslateConfig struct {
 // ValkeyConfig holds the connection settings for the Valkey state store.
 type ValkeyConfig struct {
 	Addr string `yaml:"addr" env:"VALKEY_ADDR"` // e.g. "valkey.internal:6379"
+	// Sentinel finds the primary through Valkey Sentinel instead of Addr.
+	Sentinel ValkeySentinelConfig `yaml:"sentinel"`
 	// Username for Valkey 6.0+ ACL auth (optional).
 	Username string `yaml:"username" env:"VALKEY_USERNAME"`
 	// PasswordEnv is the name of the environment variable that holds the
@@ -1109,6 +1111,49 @@ type ValkeyConfig struct {
 	// this opt-in to its fixed internal protocol capability so operators never
 	// need to coordinate an arbitrary string across replicas.
 	StateV2Writer bool `yaml:"state_v2_writer" env:"VALKEY_MPU_STATE_V2_WRITER"`
+}
+
+// Configured reports whether a Valkey address or a Sentinel setup is present.
+func (v ValkeyConfig) Configured() bool {
+	return v.Addr != "" || v.Sentinel.Enabled()
+}
+
+// ValkeySentinelConfig selects a primary that is monitored by Valkey Sentinel.
+// Username, password, DB and TLS of ValkeyConfig apply to the primary. TLS
+// applies to the Sentinels too; their credentials are separate.
+type ValkeySentinelConfig struct {
+	// MasterName is the name under which the Sentinels monitor the primary.
+	MasterName string `yaml:"master_name" env:"VALKEY_SENTINEL_MASTER_NAME"`
+	// Addrs lists the Sentinels as host:port (comma-separated in the environment).
+	Addrs []string `yaml:"addrs" env:"VALKEY_SENTINEL_ADDRS"`
+	// Username for Sentinel ACL auth (optional).
+	Username string `yaml:"username" env:"VALKEY_SENTINEL_USERNAME"`
+	// PasswordEnv is the name of the environment variable that holds the
+	// Sentinel password. Never the literal password.
+	PasswordEnv string `yaml:"password_env" env:"VALKEY_SENTINEL_PASSWORD_ENV"`
+}
+
+// Enabled reports whether any Sentinel setting is present.
+func (s ValkeySentinelConfig) Enabled() bool {
+	return s.MasterName != "" || len(s.Addrs) > 0 || s.Username != "" || s.PasswordEnv != ""
+}
+
+func (v ValkeyConfig) validateSentinel() error {
+	if !v.Sentinel.Enabled() {
+		return nil
+	}
+	if v.Addr != "" {
+		return fmt.Errorf("multipart_state.valkey.addr and multipart_state.valkey.sentinel are mutually exclusive")
+	}
+	if v.Sentinel.MasterName == "" || len(v.Sentinel.Addrs) == 0 {
+		return fmt.Errorf("multipart_state.valkey.sentinel requires both master_name and addrs")
+	}
+	for _, addr := range v.Sentinel.Addrs {
+		if host, port, err := net.SplitHostPort(addr); err != nil || host == "" || port == "" {
+			return fmt.Errorf("invalid multipart_state.valkey.sentinel.addrs entry %q (must be host:port)", addr)
+		}
+	}
+	return nil
 }
 
 // ValkeyTLSConfig holds TLS settings for the Valkey connection.
@@ -2013,6 +2058,18 @@ func loadFromEnv(config *Config) error {
 	if v := os.Getenv("VALKEY_ADDR"); v != "" {
 		config.MultipartState.Valkey.Addr = v
 	}
+	if v := os.Getenv("VALKEY_SENTINEL_MASTER_NAME"); v != "" {
+		config.MultipartState.Valkey.Sentinel.MasterName = v
+	}
+	if v := os.Getenv("VALKEY_SENTINEL_ADDRS"); v != "" {
+		config.MultipartState.Valkey.Sentinel.Addrs = splitTrimmed(v, ",")
+	}
+	if v := os.Getenv("VALKEY_SENTINEL_USERNAME"); v != "" {
+		config.MultipartState.Valkey.Sentinel.Username = v
+	}
+	if v := os.Getenv("VALKEY_SENTINEL_PASSWORD_ENV"); v != "" {
+		config.MultipartState.Valkey.Sentinel.PasswordEnv = v
+	}
 	if v := os.Getenv("VALKEY_USERNAME"); v != "" {
 		config.MultipartState.Valkey.Username = v
 	}
@@ -2334,7 +2391,7 @@ func (c *Config) Validate() error {
 	if err := c.Backend.ValidatePostSettings(); err != nil {
 		return err
 	}
-	if err := c.CORS.Validate(c.MultipartState.Valkey.Addr != ""); err != nil {
+	if err := c.CORS.Validate(c.MultipartState.Valkey.Configured()); err != nil {
 		return err
 	}
 	if c.ListenAddr == "" {
@@ -2671,8 +2728,11 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	// Validate multipart state / Valkey TLS min_version when Valkey is configured.
-	if c.MultipartState.Valkey.Addr != "" {
+	// Validate multipart state / Valkey settings when Valkey is configured.
+	if c.MultipartState.Valkey.Configured() {
+		if err := c.MultipartState.Valkey.validateSentinel(); err != nil {
+			return err
+		}
 		switch c.MultipartState.Valkey.TLS.MinVersion {
 		case "", "1.2", "1.3":
 			// valid

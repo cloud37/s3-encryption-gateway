@@ -777,8 +777,10 @@ new-write scheme. Keep state-envelope/keys/backups; default plaintext fallback o
 The Helm `encryptionPassword` field does not select the 0.13.0 state key, and
 the server uses the main password for legacy-state reads; see the precise
 [state-key caveat](RUNBOOK.md#enabling-encryption-and-verification) before migration.
-VALKEY_ADDR/USERNAME/PASSWORD_ENV/DB, TLS CA/cert/key fields, TTL (7 days), pool,
-reservation lease, state_v2_writer and legacy-routing settings live in config/schema.
+VALKEY_ADDR/USERNAME/PASSWORD_ENV/DB,
+VALKEY_SENTINEL_MASTER_NAME/ADDRS/USERNAME/PASSWORD_ENV
+(see [Valkey Sentinel](OPS_DEPLOYMENT.md#valkey-sentinel)),
+TLS CA/cert/key fields, TTL (7 days), pool, reservation lease, state_v2_writer and legacy-routing settings live in config/schema.
 Use explicit development plaintext override only in controlled tests.
 
 Blue/green/canary must share external state across releases; see

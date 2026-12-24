@@ -3105,11 +3105,14 @@ func (h *Handler) handleCompleteMultipartUpload(w http.ResponseWriter, r *http.R
 			var beginErr error
 			completeState, beginErr = h.beginEncryptedMPUComplete(ctx, uploadID, completeReq)
 			if beginErr != nil {
-				code, status := "InvalidPart", http.StatusBadRequest
-				if errors.Is(beginErr, mpu.ErrInvalidPhase) || errors.Is(beginErr, mpu.ErrInvalidStateVersion) || errors.Is(beginErr, mpu.ErrRevisionConflict) {
+				code, status, msg := "InvalidPart", http.StatusBadRequest, "The selected parts do not match committed encrypted MPU state"
+				switch {
+				case errors.Is(beginErr, mpu.ErrInvalidPhase) || errors.Is(beginErr, mpu.ErrInvalidStateVersion) || errors.Is(beginErr, mpu.ErrRevisionConflict):
 					code, status = "OperationAborted", http.StatusConflict
+				case errors.Is(beginErr, mpu.ErrStateUnavailable):
+					code, status, msg = "ServiceUnavailable", http.StatusServiceUnavailable, "Multipart encryption state store unavailable; retry the Complete call"
 				}
-				h.writeObjectError(w, r, "CompleteMultipartUpload", (&S3Error{Code: code, Message: "The selected parts do not match committed encrypted MPU state", Resource: r.URL.Path, HTTPStatus: status}), start)
+				h.writeObjectError(w, r, "CompleteMultipartUpload", (&S3Error{Code: code, Message: msg, Resource: r.URL.Path, HTTPStatus: status}), start)
 				return
 			}
 			for i, p := range completeState.Parts {
@@ -3279,8 +3282,8 @@ func (h *Handler) handleAbortMultipartUpload(w http.ResponseWriter, r *http.Requ
 			abortStore = store
 			abortRevision, err = store.BeginAbort(ctx, uploadID)
 			if err != nil {
-				if errors.Is(err, mpu.ErrRevisionConflict) || errors.Is(err, mpu.ErrInvalidPhase) || errors.Is(err, mpu.ErrInvalidStateVersion) {
-					h.writeObjectError(w, r, "AbortMultipartUpload", (&S3Error{Code: "OperationAborted", Message: "Multipart upload lifecycle transition is in progress.", Resource: r.URL.Path, HTTPStatus: http.StatusConflict}), start)
+				if errors.Is(err, mpu.ErrStateUnavailable) {
+					h.writeObjectError(w, r, "AbortMultipartUpload", (&S3Error{Code: "ServiceUnavailable", Message: "Multipart encryption state store unavailable; retry the Abort call", Resource: r.URL.Path, HTTPStatus: http.StatusServiceUnavailable}), start)
 					return
 				}
 				h.writeObjectError(w, r, "AbortMultipartUpload", (&S3Error{Code: "OperationAborted", Message: "Multipart upload lifecycle transition is in progress.", Resource: r.URL.Path, HTTPStatus: http.StatusConflict}), start)

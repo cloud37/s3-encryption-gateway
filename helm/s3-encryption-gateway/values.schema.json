@@ -18,7 +18,7 @@
     "track": {
       "type": "string",
       "enum": ["", "blue", "green", "stable", "canary"],
-      "description": "Deployment track label for blue/green and canary topologies. Empty string (default) renders no track label. When set, valkey.enabled MUST be false and config.multipartState.valkey.addr MUST be configured. See docs/OPS_DEPLOYMENT.md."
+      "description": "Deployment track label for blue/green and canary topologies. Empty string (default) renders no track label. When set, valkey.enabled MUST be false and config.multipartState.valkey.addr or .sentinel MUST be configured. See docs/OPS_DEPLOYMENT.md."
     },
 
     "image": {
@@ -501,7 +501,7 @@
 
     "valkey": {
       "type": "object",
-      "description": "Valkey subchart passthrough values. The subchart's own schema validates its keys; we expose the top-level block with additionalProperties: true. Used only when valkey.enabled is true (in-cluster subchart for local/dev). Production: set valkey.enabled: false and configure config.multipartState.valkey.addr.",
+      "description": "Valkey subchart passthrough values. The subchart's own schema validates its keys; we expose the top-level block with additionalProperties: true. Used only when valkey.enabled is true (in-cluster subchart for local/dev). Production: set valkey.enabled: false and configure config.multipartState.valkey.addr or .sentinel.",
       "additionalProperties": true,
       "properties": {
         "enabled": {
@@ -1337,7 +1337,16 @@
               "properties": {
                 "addr": {
                   "allOf": [{ "$ref": "#/$defs/configValue" }],
-                  "description": "Valkey address (host:port). Required when track is set."
+                  "description": "Valkey address (host:port). This or sentinel is required when track is set."
+                },
+                "sentinel": {
+                  "type": "object",
+                  "description": "Valkey Sentinel discovery of the primary. Replaces addr.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "masterName": { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Name under which the Sentinels monitor the primary. Renders VALKEY_SENTINEL_MASTER_NAME." },
+                    "addrs":      { "allOf": [{ "$ref": "#/$defs/configValue" }], "description": "Comma-separated Sentinel addresses (host:port). Renders VALKEY_SENTINEL_ADDRS." }
+                  }
                 },
                 "tls": {
                   "type": "object",
@@ -1414,8 +1423,23 @@
       }
     },
 
+    "nonEmptyConfigValue": {
+      "anyOf": [
+        { "properties": { "value": { "type": "string", "minLength": 1 } }, "required": ["value"] },
+        { "properties": { "valueFrom": { "type": "object", "minProperties": 1 } }, "required": ["valueFrom"] }
+      ]
+    },
+
+    "externalValkeyEndpoint": {
+      "description": "config.multipartState.valkey with an external Valkey: either addr or sentinel.addrs is set.",
+      "anyOf": [
+        { "properties": { "addr": { "$ref": "#/$defs/nonEmptyConfigValue" } }, "required": ["addr"] },
+        { "properties": { "sentinel": { "properties": { "addrs": { "$ref": "#/$defs/nonEmptyConfigValue" } }, "required": ["addrs"] } }, "required": ["sentinel"] }
+      ]
+    },
+
     "invariantTrackRequiresExternalValkey": {
-      "description": "I1: When track is a non-empty value (blue/green/canary), valkey.enabled MUST be false and config.multipartState.valkey.addr MUST be set.",
+      "description": "I1: When track is a non-empty value (blue/green/canary), valkey.enabled MUST be false and config.multipartState.valkey.addr or .sentinel MUST be set.",
       "if": {
         "properties": {
           "track": { "type": "string", "enum": ["blue", "green", "stable", "canary"] }
@@ -1436,22 +1460,7 @@
             "properties": {
               "multipartState": {
                 "properties": {
-                  "valkey": {
-                    "properties": {
-                      "addr": {
-                        "anyOf": [
-                          {
-                            "properties": { "value": { "type": "string", "minLength": 1 } },
-                            "required": ["value"]
-                          },
-                          {
-                            "properties": { "valueFrom": { "type": "object", "minProperties": 1 } },
-                            "required": ["valueFrom"]
-                          }
-                        ]
-                      }
-                    }
-                  }
+                  "valkey": { "$ref": "#/$defs/externalValkeyEndpoint" }
                 }
               }
             }
@@ -1486,7 +1495,7 @@
       "then": {
         "anyOf": [
           { "properties": { "valkey": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] } }, "required": ["valkey"] },
-          { "properties": { "config": { "properties": { "multipartState": { "properties": { "valkey": { "properties": { "addr": { "anyOf": [ { "properties": { "value": { "type": "string", "minLength": 1 } }, "required": ["value"] }, { "properties": { "valueFrom": { "type": "object", "minProperties": 1 } }, "required": ["valueFrom"] } ] } }, "required": ["addr"] } }, "required": ["valkey"] } }, "required": ["multipartState"] } }, "required": ["config"] }
+          { "properties": { "config": { "properties": { "multipartState": { "properties": { "valkey": { "$ref": "#/$defs/externalValkeyEndpoint" } }, "required": ["valkey"] } }, "required": ["multipartState"] } }, "required": ["config"] }
         ]
       }
     },

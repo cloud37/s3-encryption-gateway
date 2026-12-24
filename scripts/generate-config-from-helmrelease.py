@@ -120,6 +120,8 @@ CONFIG_MAP: Dict[str, str] = {
     "config.audit.sink.retryCount": "audit.sink.retry_count",
     "config.audit.sink.retryBackoff": "audit.sink.retry_backoff",
     "config.multipartState.valkey.addr": "multipart_state.valkey.addr",
+    "config.multipartState.valkey.sentinel.masterName": "multipart_state.valkey.sentinel.master_name",
+    "config.multipartState.valkey.sentinel.addrs": "multipart_state.valkey.sentinel.addrs",
     "config.multipartState.valkey.username": "multipart_state.valkey.username",
     "config.multipartState.valkey.passwordEnv": "multipart_state.valkey.password_env",
     "config.multipartState.valkey.db": "multipart_state.valkey.db",
@@ -230,6 +232,7 @@ LIST_KEYS = {
     "audit.redact_metadata_keys",
     "logging.redact_headers",
     "server.trusted_proxies",
+    "multipart_state.valkey.sentinel.addrs",
 }
 
 # ---------------------------------------------------------------------------

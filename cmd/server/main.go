@@ -816,11 +816,11 @@ func main() {
 	}
 
 	// Fail-closed startup check: if any bucket policy enables EncryptMultipartUploads
-	// but the Valkey addr is not configured, refuse to start rather than silently
+	// but Valkey is not configured, refuse to start rather than silently
 	// falling back to plaintext multipart uploads (Phase C DoD requirement).
-	if policyManager.AnyPolicyRequiresMPUEncryption() && cfg.MultipartState.Valkey.Addr == "" {
+	if policyManager.AnyPolicyRequiresMPUEncryption() && !cfg.MultipartState.Valkey.Configured() {
 		logger.Fatal("One or more bucket policies require EncryptMultipartUploads=true " +
-			"but multipart_state.valkey.addr is not configured. " +
+			"but neither multipart_state.valkey.addr nor multipart_state.valkey.sentinel is configured. " +
 			"Configure Valkey or remove EncryptMultipartUploads from all policies.")
 	}
 
@@ -850,7 +850,7 @@ func main() {
 	// unreachable at startup and encrypted MPU is required, refuse to start.
 	var mpuStore mpupkg.StateStore
 	var corsStore api.CORSStore
-	if cfg.MultipartState.Valkey.Addr != "" {
+	if cfg.MultipartState.Valkey.Configured() {
 		var err error
 		mpuStore, err = mpupkg.NewValkeyStateStoreWithLease(
 			context.Background(),
@@ -871,7 +871,11 @@ func main() {
 		}()
 		stopValkeyHC := mpupkg.StartHealthCheck(context.Background(), mpuStore, cfg.MultipartState.Valkey.HealthCheckInterval, m.SetMPUValkeyUp)
 		defer stopValkeyHC()
-		logger.WithField("addr", cfg.MultipartState.Valkey.Addr).Info("MPU Valkey state store initialised")
+		valkeyFields := logrus.Fields{"addr": cfg.MultipartState.Valkey.Addr}
+		if sentinel := cfg.MultipartState.Valkey.Sentinel; sentinel.Enabled() {
+			valkeyFields = logrus.Fields{"sentinel_master_name": sentinel.MasterName, "sentinel_addrs": sentinel.Addrs}
+		}
+		logger.WithFields(valkeyFields).Info("MPU Valkey state store initialised")
 	}
 	if config.EffectiveCORSMode(cfg.CORS.Mode) == "gateway" {
 		valkeyStore, ok := mpuStore.(*mpupkg.ValkeyStateStore)
