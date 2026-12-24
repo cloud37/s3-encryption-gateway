@@ -270,7 +270,9 @@ Growing reauth failure indicates broken credentials, not a problem solved by res
 ### valkey-down
 
 Check TLS/auth/DNS, pod/disk/memory state, and persistent data. Required MPUs fail
-closed; listings can retain ciphertext sizes. Recovery needs original state-key
+closed; listings can retain ciphertext sizes. With Valkey Sentinel this state should
+end when a replica is promoted; see [failover](OPS_DEPLOYMENT.md#valkey-sentinel) for
+what clients see and which writes can be lost. Recovery needs original state-key
 envelope and provider keys. If state is gone, drain/abort backend uploads and create
 new ones; do not assume the old encrypted MPU can resume from backend parts alone.
 

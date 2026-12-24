@@ -335,6 +335,8 @@ spec:
         - name: VALKEY_ADDR
           valueFrom: {{ toYaml .Values.config.multipartState.valkey.addr.valueFrom | nindent 12 }}
         {{- end }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "VALKEY_SENTINEL_MASTER_NAME" "value" .Values.config.multipartState.valkey.sentinel.masterName.value "valueFrom" .Values.config.multipartState.valkey.sentinel.masterName.valueFrom) | nindent 8 }}
+        {{- include "s3-encryption-gateway.envVar" (dict "name" "VALKEY_SENTINEL_ADDRS" "value" .Values.config.multipartState.valkey.sentinel.addrs.value "valueFrom" .Values.config.multipartState.valkey.sentinel.addrs.valueFrom) | nindent 8 }}
         {{- if .Values.config.multipartState.valkey.tls.enabled.value }}
         - name: VALKEY_TLS_ENABLED
           value: {{ .Values.config.multipartState.valkey.tls.enabled.value | quote }}

@@ -169,7 +169,7 @@ func (c CORSConfig) Validate(hasValkey bool) error {
 		return nil
 	}
 	if !hasValkey {
-		return fmt.Errorf("cors.mode gateway requires multipart_state.valkey.addr")
+		return fmt.Errorf("cors.mode gateway requires multipart_state.valkey.addr or multipart_state.valkey.sentinel")
 	}
 	if f.MaxAgeSeconds < 0 {
 		return fmt.Errorf("cors.fallback.max_age_seconds must be nonnegative")

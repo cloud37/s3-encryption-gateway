@@ -386,7 +386,7 @@ inventory provide supplementary fail-closed checks after activation.
   multipart uploads.** If Valkey is unreachable, `Create` /
   `Upload` / `Complete` / `Abort` return `503 ServiceUnavailable`.
   Single-PUT encryption and GET of already-complete objects are
-  unaffected. Mitigated by: (a) Valkey Sentinel or Cluster for
+  unaffected. Mitigated by: (a) Valkey Sentinel for
   HA in production; (b) a health-gauge metric so operators
   observe Valkey health; (c) documented runbook entry for
   Valkey failover.
@@ -397,7 +397,13 @@ inventory provide supplementary fail-closed checks after activation.
   row was lost must retry that part number; the IV schedule is
   deterministic and the resulting ciphertext is byte-identical,
   so retries are safe. Documented behaviour; acceptable
-  trade-off for the latency benefit.
+  trade-off for the latency benefit. A Sentinel failover can lose
+  more, see [Valkey Sentinel](../OPS_DEPLOYMENT.md#valkey-sentinel).
+- **The primary is the address that a majority of the Sentinels
+  report.** The failover client of `go-redis/v9` queries one
+  Sentinel at a time. It can keep using a former primary, which
+  accepts writes that are discarded later. Without a majority the
+  state store is unavailable.
 - **Part-number-dependent IV schedule** means part re-upload must use
   the same part number. This matches the S3 contract (UploadPart is
   idempotent per `(uploadId, partNumber)`) and does not introduce a
@@ -783,10 +789,7 @@ Five new events:
 
 ## Future Considerations
 
-1. **Valkey HA patterns.** Document Sentinel and Cluster-mode
-   deployments in the operations runbook. The Go client
-   (`go-redis/v9`) supports both transparently; the gateway
-   just needs connection-string configuration.
+1. **Valkey Cluster** is not supported.
 2. **Additional `StateStore` implementations.** If operators
    demand DynamoDB or etcd backends in v0.7+, the `StateStore`
    interface accommodates them. Not shipping in v0.6 to avoid

@@ -305,6 +305,8 @@ encrypt_multipart_uploads: true
 
 All Valkey settings are also available as environment variables (`VALKEY_ADDR`, `VALKEY_TLS_ENABLED`, `VALKEY_TLS_CA_FILE`, `VALKEY_TTL_SECONDS`, etc.).
 
+To follow the primary through a failover, replace `addr` with `sentinel.master_name` and `sentinel.addrs`. See [Valkey Sentinel](docs/OPS_DEPLOYMENT.md#valkey-sentinel) for credentials, TLS and what a failover can lose.
+
 `encrypt_multipart_uploads` defaults to `true` as of v0.8. Buckets without a matching policy, or policies that omit the field, will use the encrypted multipart upload path automatically. Set `encrypt_multipart_uploads: false` explicitly in the policy to opt a specific bucket out.
 
 #### Fail-closed guarantees

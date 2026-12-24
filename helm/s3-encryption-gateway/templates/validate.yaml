@@ -12,10 +12,25 @@ share a single external Valkey cluster so that multipart upload state
 (Valkey key `mpu:<sha256(uploadId)>`) survives a traffic flip mid-upload.
 See docs/OPS_DEPLOYMENT.md §2 — Stateful Invariants, ADR 0009.
 */}}
+{{- $valkey := .Values.config.multipartState.valkey -}}
+{{- $valkeyAddrSet := or $valkey.addr.value $valkey.addr.valueFrom -}}
+{{- $sentinelMasterSet := or $valkey.sentinel.masterName.value $valkey.sentinel.masterName.valueFrom -}}
+{{- $sentinelAddrsSet := or $valkey.sentinel.addrs.value $valkey.sentinel.addrs.valueFrom -}}
+{{- $externalValkeySet := or $valkeyAddrSet $sentinelAddrsSet -}}
 {{- if and .Values.track .Values.valkey.enabled -}}
 {{- fail (printf
-  "When `track=%q` is set (blue/green or canary topology), `valkey.enabled` must be `false` and `config.multipartState.valkey.addr` must point to a shared external Valkey cluster. Per-release Valkey subchart instances do NOT share state and will cause multipart upload failures on traffic cutover. See docs/OPS_DEPLOYMENT.md §2."
+  "When `track=%q` is set (blue/green or canary topology), `valkey.enabled` must be `false` and `config.multipartState.valkey.addr` or `.sentinel` must point to a shared external Valkey cluster. Per-release Valkey subchart instances do NOT share state and will cause multipart upload failures on traffic cutover. See docs/OPS_DEPLOYMENT.md §2."
   .Values.track) -}}
+{{- end -}}
+
+{{/* The gateway refuses to start with these combinations. */}}
+{{- if or $sentinelMasterSet $sentinelAddrsSet -}}
+{{- if not (and $sentinelMasterSet $sentinelAddrsSet) -}}
+{{- fail "config.multipartState.valkey.sentinel requires both masterName and addrs." -}}
+{{- end -}}
+{{- if or .Values.valkey.enabled $valkeyAddrSet -}}
+{{- fail "config.multipartState.valkey.sentinel cannot be combined with valkey.enabled=true or config.multipartState.valkey.addr." -}}
+{{- end -}}
 {{- end -}}
 
 {{/* Gateway-managed CORS requires a shared Valkey backend for durable policy. */}}
@@ -24,15 +39,8 @@ See docs/OPS_DEPLOYMENT.md §2 — Stateful Invariants, ADR 0009.
   {{- $corsMode = "gateway" -}}
 {{- end -}}
 {{- if eq $corsMode "gateway" -}}
-{{- $corsAddrSet := false -}}
-{{- if .Values.valkey.enabled -}}
-  {{- $corsAddrSet = true -}}
-{{- end -}}
-{{- if or .Values.config.multipartState.valkey.addr.value .Values.config.multipartState.valkey.addr.valueFrom -}}
-  {{- $corsAddrSet = true -}}
-{{- end -}}
-{{- if not $corsAddrSet -}}
-{{- fail "config.cors.mode=gateway requires valkey.enabled=true or config.multipartState.valkey.addr.value/valueFrom. Production requires shared persistent Valkey and tested backups." -}}
+{{- if not (or .Values.valkey.enabled $externalValkeySet) -}}
+{{- fail "config.cors.mode=gateway requires valkey.enabled=true or config.multipartState.valkey.addr or .sentinel. Production requires shared persistent Valkey and tested backups." -}}
 {{- end -}}
 {{- end -}}
 {{- if not (has $corsMode (list "" "passthrough" "gateway")) -}}
@@ -44,23 +52,16 @@ See docs/OPS_DEPLOYMENT.md §2 — Stateful Invariants, ADR 0009.
 
 {{/*
 Guard 2 — track without a shared external Valkey address.
-When a track is set, either an external Valkey addr.value or addr.valueFrom
+When a track is set, either the external Valkey address or its Sentinels
 must be configured (unless the operator has explicitly opted out of
 encrypted multipart uploads, which is not yet a chart-level option). This
 guard catches the most common misconfiguration: setting track but forgetting
 the shared Valkey address.
 */}}
 {{- if .Values.track -}}
-{{- $valkeyAddrSet := false -}}
-{{- if .Values.config.multipartState.valkey.addr.value -}}
-  {{- $valkeyAddrSet = true -}}
-{{- end -}}
-{{- if .Values.config.multipartState.valkey.addr.valueFrom -}}
-  {{- $valkeyAddrSet = true -}}
-{{- end -}}
-{{- if not $valkeyAddrSet -}}
+{{- if not $externalValkeySet -}}
 {{- fail (printf
-  "When `track=%q` is set, `config.multipartState.valkey.addr.value` (or `.valueFrom`) must be configured to point at a shared external Valkey cluster. Without a shared Valkey, multipart uploads started on one colour will fail when continued on the other after a traffic flip. See docs/OPS_DEPLOYMENT.md §2."
+  "When `track=%q` is set, `config.multipartState.valkey.addr` or `.sentinel` must be configured to point at a shared external Valkey cluster. Without a shared Valkey, multipart uploads started on one colour will fail when continued on the other after a traffic flip. See docs/OPS_DEPLOYMENT.md §2."
   .Values.track) -}}
 {{- end -}}
 {{- end -}}

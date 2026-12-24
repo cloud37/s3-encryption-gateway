@@ -16,10 +16,18 @@ import (
 
 type lifecycleFailureStore struct {
 	mpu.StateStore
+	beginCompleteErr    error
 	beginAbortErr       error
 	finalizeCompleteErr error
 	finalizeAbortErr    error
 	deleteCalls         int
+}
+
+func (s *lifecycleFailureStore) BeginComplete(ctx context.Context, uploadID string, selected []mpu.SelectedPart) (*mpu.UploadState, uint64, error) {
+	if s.beginCompleteErr != nil {
+		return nil, 0, s.beginCompleteErr
+	}
+	return s.StateStore.BeginComplete(ctx, uploadID, selected)
 }
 
 func (s *lifecycleFailureStore) BeginAbort(ctx context.Context, uploadID string) (uint64, error) {
@@ -70,6 +78,23 @@ func TestMPU_Handler_AbortStateUnavailableMakesNoBackendCall(t *testing.T) {
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodDelete, "/abort-state-unavailable-bucket/obj?uploadId="+id, nil))
 	require.Equal(t, http.StatusServiceUnavailable, w.Code)
 	require.Equal(t, 0, client.abortCalls)
+}
+
+// A primary that lost its replicas can serve reads and refuse writes.
+func TestMPU_Handler_StateReadableButNotWritable(t *testing.T) {
+	h, _, _ := newMPUTestHandler(t, "state-not-writable-*")
+	id, r := sec38CreateUpload(t, h, "state-not-writable-bucket", "obj")
+	etag := sec38UploadPart(t, r, "state-not-writable-bucket", "obj", id, 1, []byte("part")).Header().Get("ETag")
+	unavailable := fmt.Errorf("%w: NOREPLICAS Not enough good replicas to write.", mpu.ErrStateUnavailable)
+	h.mpuStateStore = &lifecycleFailureStore{StateStore: h.mpuStateStore, beginCompleteErr: unavailable, beginAbortErr: unavailable}
+	for method, body := range map[string]string{
+		http.MethodPost:   "<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>" + etag + "</ETag></Part></CompleteMultipartUpload>",
+		http.MethodDelete: "",
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, "/state-not-writable-bucket/obj?uploadId="+id, strings.NewReader(body)))
+		require.Equal(t, http.StatusServiceUnavailable, w.Code, "%s: %s", method, w.Body.String())
+	}
 }
 
 func TestMPU_Handler_FinalizationFailureDoesNotDeleteState(t *testing.T) {

@@ -400,6 +400,13 @@ encryption:
 # multipart_state:
 #   valkey:
 #     addr: "valkey.internal:6379"
+#     # Instead of addr: find the primary through Valkey Sentinel. The tls
+#     # settings below also apply to the Sentinels (docs/OPS_DEPLOYMENT.md §6).
+#     # sentinel:
+#     #   master_name: "gateway-state"
+#     #   addrs: ["sentinel-0.internal:26379", "sentinel-1.internal:26379", "sentinel-2.internal:26379"]
+#     #   username: ""                            # only if the Sentinels need it
+#     #   password_env: "VALKEY_SENTINEL_PASSWORD"  # env var name (not the literal password)
 #     # State encryption uses a random DEK wrapped by the configured
 #     # KeyManager (envelope pattern). No password derivation on the
 #     # hot path. Requires key_manager to be enabled. (V1.0-SEC-30)

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Backend HTTP/1.1 transport selection for slow HTTP/2 backends (GH-462), with
   YAML, environment and Helm configuration.
+- Valkey Sentinel support: with `multipart_state.valkey.sentinel` instead of
+  `addr`, the gateway follows the primary through a failover. Available in YAML,
+  environment and Helm configuration. A failover can lose recently acknowledged
+  state; see [Valkey Sentinel](https://github.com/cloud37/s3-encryption-gateway/blob/main/docs/OPS_DEPLOYMENT.md#valkey-sentinel).
 
 ### Changed
 
@@ -18,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `config.backend.forceHttp1.value` to `"false"` to retain normal protocol
   negotiation (required for HTTP/2-only backends). Restart after changing the
   setting; TLS verification is unchanged.
+
+### Fixed
+
+- `CompleteMultipartUpload` and `AbortMultipartUpload` return 503 instead of
+  `InvalidPart` or `OperationAborted` when Valkey answers reads but refuses the
+  state change.
 
 ## [0.13.0] — 2026-12-11
 

@@ -8,7 +8,8 @@
 # no TLS or authentication; the PVC does not provide durable state by itself.
 # Never use this for gateway-managed CORS policy, production recovery or as a
 # secure production MPU store. Use a reviewed shared, TLS-protected deployment.
-# The gateway's single address setting does not configure Sentinel discovery.
+# For high availability, run Valkey with Sentinels and set
+# config.multipartState.valkey.sentinel instead of addr (docs/OPS_DEPLOYMENT.md §6).
 #
 # USAGE:
 #   kubectl create namespace mpu-state
@@ -37,7 +38,7 @@ metadata:
     app.kubernetes.io/component: mpu-state-store
 spec:
   serviceName: valkey-shared
-  replicas: 1   # increase to 2+ with Sentinel for HA
+  replicas: 1   # standalone; more replicas would not share state
   selector:
     matchLabels:
       app.kubernetes.io/name: valkey-shared

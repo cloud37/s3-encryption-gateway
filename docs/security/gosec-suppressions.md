@@ -139,7 +139,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/api/crypto_factory.go:435` | G402 | Production | operator-only diagnostic opt-in with ERROR warning; no certificate authentication, never a secure production mode |
 | `internal/api/crypto_factory.go:466` | G304 | Production | token or SecretID file reference is chosen by the operator, never by an S3 request |
 | `internal/api/handlers.go:1428` | G115 | Production | remaining is bounded by the positive int32 maxKeys |
-| `internal/api/handlers.go:4360` | G115 | Production | negative sizes are rejected above |
+| `internal/api/handlers.go:4363` | G115 | Production | negative sizes are rejected above |
 | `internal/api/upload_etag_default.go:6` | G501 | Production | S3 upload ETag interoperability only, never authentication |
 | `internal/api/upload_etag_default.go:10` | G401 | Production | S3 upload ETag compatibility, not security |
 | `internal/api/upload_part_copy.go:1118` | G115 | Production | chunkCount is bounded by MaxInt32 above |
@@ -149,7 +149,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/api/utils_bucket_management_test.go:64` | G401 | Test fixture | test expected S3 header |
 | `internal/audit/sink.go:283` | G402 | Production | operator-only diagnostic opt-in emits WARN; secure default verifies chain and hostname |
 | `internal/audit/sink.go:479` | G304 | Production | operator-controlled directory/path; no-follow exclusive creation and inode/type/mode revalidation precede writes |
-| `internal/config/config.go:2151` | G703 | Production | AUTH_CREDENTIALS_FILE is operator-selected; HTTP requests cannot choose its path |
+| `internal/config/config.go:2208` | G703 | Production | AUTH_CREDENTIALS_FILE is operator-selected; HTTP requests cannot choose its path |
 | `internal/crypto/engine.go:147` | G115 | Production | field count was checked above |
 | `internal/crypto/engine.go:1953` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
 | `internal/crypto/engine.go:2019` | G115 | Production | ChunkedPlaintextSize rejects negative sizes |
@@ -165,7 +165,7 @@ drive fault timing/probability, never cryptographic keys or authorization.
 | `internal/crypto/range_optimization.go:189` | G115 | Production | negative offsets were rejected above |
 | `internal/crypto/range_optimization.go:252` | G115 | Production | ChunkCount was bounded by MaxInt64 above |
 | `internal/crypto/range_optimization.go:377` | G115 | Production | size was bounded by MaxInt64 above |
-| `internal/mpu/state.go:662` | G402 | Production | operator-only diagnostic opt-in with ERROR warning above; default requires authenticated TLS |
+| `internal/mpu/state.go:666` | G402 | Production | operator-only diagnostic opt-in with ERROR warning above; default requires authenticated TLS |
 | `internal/s3/backend_transport.go:32` | G402 | Production | explicit operator-controlled diagnostic configuration; startup emits a warning |
 | `internal/s3/client_bench_test.go:54` | G404 | Test fixture | deterministic benchmark fault timing only; never keys, tokens, or authorization |
 | `internal/s3/retry.go:46` | G115 | Production | n>0; modulo result is less than n<=MaxInt64; jitter only, not key material |

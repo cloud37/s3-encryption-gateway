@@ -101,14 +101,14 @@ or the upload aborts with `NoSuchUpload`.
 **Rule: both colours/tracks MUST share a single Valkey cluster. The per-release
 Valkey subchart (`valkey.enabled: true`) is WRONG for blue/green and canary
 topologies. Set `valkey.enabled: false` on all releases and supply a shared
-external Valkey address.**
+external Valkey address or its Sentinels.**
 
 The chart enforces this at render time: setting `track: blue` with
 `valkey.enabled: true` produces a `helm template` failure:
 
 ```
-Error: ... valkey.enabled must be false and config.multipartState.valkey.addr must
-point to a shared external Valkey cluster.
+Error: ... valkey.enabled must be false and config.multipartState.valkey.addr or
+.sentinel must point to a shared external Valkey cluster.
 ```
 
 See §6 for the shared Valkey setup steps and `docs/examples/bluegreen/external-valkey.yaml`
@@ -491,8 +491,8 @@ kubectl apply -f docs/examples/bluegreen/external-valkey.yaml
 
 Option B — a production shared Valkey service: configure TLS, authentication,
 persistence and recovery as required, and provide a gateway-reachable endpoint.
-The shown configuration supplies one address; it does not configure Redis Cluster
-discovery or Sentinel master discovery. Validate the chosen HA topology separately.
+The gateway connects to one address, as shown here, or finds the primary through
+[Valkey Sentinel](#valkey-sentinel). It does not support Valkey Cluster.
 For example:
 ```yaml
 config:
@@ -506,6 +506,85 @@ config:
         caFile:
           value: "/etc/valkey-tls/ca.crt"
 ```
+
+#### Valkey Sentinel
+
+```yaml
+config:
+  multipartState:
+    valkey:
+      sentinel:
+        masterName:
+          value: "gateway-state"
+        addrs:
+          value: "sentinel-0.example.com:26379,sentinel-1.example.com:26379,sentinel-2.example.com:26379"
+```
+
+The gateway gets the primary from the Sentinels and uses only that node, for MPU
+state, the size cache, gateway CORS rules and health checks. `sentinel` replaces
+`addr`; the gateway refuses to start with both. Restart all replicas after a change.
+
+- **Credentials:** `username` and `password_env` apply to the data nodes only. If
+  the Sentinels need a login, set `sentinel.username` and `sentinel.password_env`.
+  With Helm, set `VALKEY_SENTINEL_USERNAME` and `VALKEY_SENTINEL_PASSWORD_ENV`
+  through `extraEnv`, and the variable that holds the password. A restricted
+  Sentinel user needs `SENTINEL CKQUORUM` and `SENTINEL GET-MASTER-ADDR-BY-NAME`.
+- **Majority:** run at least three Sentinels on separate hosts and list them all. The
+  gateway queries them for every new connection and reuses a connection for at most
+  5 seconds. It connects to the primary that more than half of the listed Sentinels
+  report, and ignores a Sentinel whose `SENTINEL CKQUORUM` check fails. Without a
+  majority the gateway treats Valkey as down, even if the primary works. Sentinels
+  also count replaced Sentinels, so run `SENTINEL RESET` after you replace one.
+- **TLS:** the `tls` settings apply to the Sentinels and to the data nodes. Each
+  certificate must be valid for the address that the gateway connects to. For a
+  data node that is the address that the Sentinels report: an IP address, unless
+  the Sentinels run with `resolve-hostnames yes` and `announce-hostnames yes` and
+  the data nodes announce a host name (`replica-announce-ip`).
+
+**During a failover:**
+
+- Multipart requests get `503 ServiceUnavailable` until a replica is promoted. That
+  takes the `down-after-milliseconds` of the Sentinels (default 30 s) and usually
+  about 10 seconds more. Clients that retry long enough continue the same upload.
+- Readiness fails as well. With the default probe a pod leaves the Service after
+  about 30 s, and then GET and single PUT requests fail too. Set
+  `down-after-milliseconds` well below that, for example to 5000.
+- Requests that use the size cache succeed, but can take about 10 seconds longer
+  while the host of the former primary does not respond.
+- If the connection is lost while a part is being recorded, retries of that part
+  can get `409 OperationAborted` until `reservation_lease` (default 2 minutes) ends.
+- A `CompleteMultipartUpload` that is in flight can fail although the backend
+  finished it. Compare the ETag or modification time of the object. If it did not
+  change and a retry keeps failing, start a new upload.
+- With `cors.mode: gateway`, CORS preflight requests get `503 ServiceUnavailable`.
+
+**A failover can lose acknowledged writes,** because Valkey replicates
+asynchronously. A former primary that is still reachable, after a manual failover or
+when it is cut off from the Sentinels, can also accept writes that are discarded
+later. `min-replicas-to-write 1` on the data nodes limits this to
+`min-replicas-max-lag` (default 10 s). Use it with at least two replicas: with one,
+the promoted node has no replica and refuses writes.
+
+Enable persistence on every data node. A primary without persistence that restarts
+before the Sentinels detect it comes back empty, and its replicas then delete their
+copy.
+
+A lost write has these effects:
+
+- An upload that was just created is unknown (`NoSuchUpload`): start it again. Keep
+  `allow_untracked_plaintext_uploads` off: with it, the gateway stores the parts of
+  such an upload unencrypted.
+- A part is missing (`InvalidPart` on complete): send the same part again. **Never
+  send different content for that part number.** The record that rejects changed
+  content is lost too, and both contents would be encrypted with the same nonces.
+  Abort the upload and start a new one instead.
+- A gateway CORS rule returns to its earlier version: check recent rule changes
+  after a failover.
+- `ListObjects` can show the former size of an object until it is written again.
+- The wrapped state key `mpu:state-key-wrapped` is written once, by the first
+  gateway that starts on an empty Valkey. If it is lost, gateways that start later
+  cannot read the state of the others, and stay unready until that state expires.
+  Check that the replicas have it before you send traffic.
 
 Cross-reference: ADR 0009 "Encrypted Multipart Uploads".
 
@@ -624,13 +703,13 @@ the old colour, or the Valkey address is wrong.
 
 **Diagnosis:**
 ```bash
-# Check the VALKEY_ADDR env var on both releases:
+# Check VALKEY_ADDR, or VALKEY_SENTINEL_ADDRS with Sentinel, on both releases:
 kubectl -n s3-gateway get pods -l track=green \
   -o jsonpath='{.items[0].spec.containers[0].env}' | \
-  python3 -c "import sys,json; e=json.load(sys.stdin); print([x for x in e if x['name']=='VALKEY_ADDR'])"
+  python3 -c "import sys,json; e=json.load(sys.stdin); print([x for x in e if x['name'] in ('VALKEY_ADDR', 'VALKEY_SENTINEL_ADDRS')])"
 ```
 
-Both colours must show the same Valkey address. If they differ, update the
+Both colours must show the same Valkey or Sentinel addresses. If they differ, update the
 values file and run `helm upgrade`.
 
 ### 9.3 Decrypt fails on the new colour reading the old colour's objects

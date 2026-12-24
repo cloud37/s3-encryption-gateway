@@ -226,6 +226,33 @@ if helm template cors "$CHART_DIR" --set-json 'config.cors.fallback.allowedOrigi
 fi
 echo "✓ gateway CORS renders JSON arrays/valueFrom and rejects missing Valkey or invalid mode"
 
+# Valkey Sentinel instead of one address.
+echo ""
+echo "Test 1f: Valkey Sentinel"
+SENTINEL_ARGS=(--set config.multipartState.valkey.sentinel.masterName.value=gateway-state
+  --set 'config.multipartState.valkey.sentinel.addrs.value=sentinel-0:26379\,sentinel-1:26379')
+SENTINEL_OUTPUT=$(helm template sentinel "$CHART_DIR" --set track=blue \
+  --set-string config.cors.mode.value=gateway "${SENTINEL_ARGS[@]}")
+grep -A1 'name: VALKEY_SENTINEL_MASTER_NAME' <<<"$SENTINEL_OUTPUT" | grep -q 'value: "gateway-state"' || { echo "✗ Sentinel master name missing"; exit 1; }
+grep -A1 'name: VALKEY_SENTINEL_ADDRS' <<<"$SENTINEL_OUTPUT" | grep -q 'value: "sentinel-0:26379,sentinel-1:26379"' || { echo "✗ Sentinel addresses missing"; exit 1; }
+if grep -q 'name: VALKEY_ADDR' <<<"$SENTINEL_OUTPUT"; then
+  echo "✗ VALKEY_ADDR must not render with Sentinel"; exit 1
+fi
+DEFAULT_OUTPUT=$(helm template sentinel "$CHART_DIR")
+if grep -q 'name: VALKEY_SENTINEL' <<<"$DEFAULT_OUTPUT"; then
+  echo "✗ Sentinel env must not render by default"; exit 1
+fi
+if helm template sentinel "$CHART_DIR" "${SENTINEL_ARGS[@]}" --set valkey.enabled=true > /dev/null 2>&1; then
+  echo "✗ Sentinel with the Valkey subchart should fail"; exit 1
+fi
+if helm template sentinel "$CHART_DIR" "${SENTINEL_ARGS[@]}" --set config.multipartState.valkey.addr.value=valkey.example:6379 > /dev/null 2>&1; then
+  echo "✗ Sentinel with a Valkey address should fail"; exit 1
+fi
+if helm template sentinel "$CHART_DIR" "${SENTINEL_ARGS[@]:0:2}" > /dev/null 2>&1; then
+  echo "✗ Sentinel without addresses should fail"; exit 1
+fi
+echo "✓ Valkey Sentinel rendered, satisfies the track and CORS guards, and excludes an address"
+
 # Test 2: existingCredentialsSecret rendering
 echo ""
 echo "Test 2: existingCredentialsSecret"

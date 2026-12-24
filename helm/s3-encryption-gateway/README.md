@@ -150,7 +150,7 @@ config:
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `replicaCount` | Number of replicas | `1` |
-| `track` | Blue/green or canary track label (`""`, `"blue"`, `"green"`, `"stable"`, `"canary"`). Empty = no label (backward-compatible). When set, a shared external Valkey address is required and `valkey.enabled` must be `false`. | `""` |
+| `track` | Blue/green or canary track label (`""`, `"blue"`, `"green"`, `"stable"`, `"canary"`). Empty = no label (backward-compatible). When set, a shared external Valkey address or its Sentinels are required and `valkey.enabled` must be `false`. | `""` |
 | `config.listenAddr` | Listen address | `":8080"` |
 | `config.logLevel` | Log level (`debug`, `info`, `warn`, `error`) | `"info"` |
 | `config.proxiedBucket` | Single bucket proxy mode — restricts gateway to one backend bucket (optional) | `""` |
@@ -471,13 +471,15 @@ Use the built-in Valkey subchart for development or point at an external cluster
 | `valkey.architecture` | Valkey architecture (`standalone`, `replication`) | `standalone` |
 | `valkey.auth.enabled` | Enable Valkey authentication | `false` |
 
-> **Blue/green and canary deployments**: `valkey.enabled` **must** be `false`. Both tracks must share a single external Valkey cluster. Set the address via `config.multipartState.valkey.addr`.
+> **Blue/green and canary deployments**: `valkey.enabled` **must** be `false`. Both tracks must share a single external Valkey cluster. Set it via `config.multipartState.valkey.addr` or `config.multipartState.valkey.sentinel`.
 
 **External Valkey connection (`config.multipartState.valkey.*`)**:
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
 | `config.multipartState.valkey.addr` | External Valkey address (`host:port`). Auto-wired when `valkey.enabled: true`. | `""` |
+| `config.multipartState.valkey.sentinel.masterName` | Name under which the Sentinels monitor the primary. `sentinel` replaces `addr` and needs `valkey.enabled: false`. See [Valkey Sentinel](../../docs/OPS_DEPLOYMENT.md#valkey-sentinel). | `""` |
+| `config.multipartState.valkey.sentinel.addrs` | Comma-separated Sentinel addresses (`host:port`) | `""` |
 | `config.multipartState.valkey.tls.enabled` | Enable TLS for Valkey connection | `""` |
 | `config.multipartState.valkey.tls.caFile` | CA certificate file for Valkey TLS | `""` |
 | `config.multipartState.valkey.tls.certFile` | Client certificate file for Valkey mTLS | `""` |
@@ -1383,7 +1385,7 @@ do not enforce this; retain original passwords, KEKs and companion manifests.
   `TraefikService` CRDs (requires Traefik ≥ v3.0).
 - **Shared Valkey is mandatory for blue/green and canary.** Both tracks must
   point at the same external Valkey cluster. Set `valkey.enabled: false` and
-  configure `config.multipartState.valkey.addr` on all releases.
+  configure `config.multipartState.valkey.addr` or `.sentinel` on all releases.
 
 ### Topology sketch
 

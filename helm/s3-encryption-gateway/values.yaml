@@ -10,8 +10,8 @@ replicaCount: 1
 # blue/green and canary recipes.
 #
 # IMPORTANT: When `track` is set, `valkey.enabled` MUST be false and
-# `config.multipartState.valkey.addr` MUST point to a shared external
-# Valkey cluster. The chart enforces this at render time.
+# `config.multipartState.valkey.addr` or `.sentinel` MUST point to a shared
+# external Valkey cluster. The chart enforces this at render time.
 track: ""
 
 image:
@@ -653,6 +653,18 @@ config:
       addr:
         value: ""
         valueFrom: {}
+      # sentinel finds the primary through Valkey Sentinel. Use it instead of
+      # addr, with valkey.enabled=false. Set VALKEY_SENTINEL_USERNAME and
+      # VALKEY_SENTINEL_PASSWORD_ENV through extraEnv if the Sentinels need them.
+      sentinel:
+        # masterName: the name under which the Sentinels monitor the primary.
+        masterName:
+          value: ""
+          valueFrom: {}
+        # addrs: comma-separated Sentinel addresses (host:port).
+        addrs:
+          value: ""
+          valueFrom: {}
       tls:
         enabled:
           value: ""

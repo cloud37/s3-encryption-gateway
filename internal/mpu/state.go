@@ -498,8 +498,12 @@ func NewValkeyStateStoreWithLease(ctx context.Context, cfg config.ValkeyConfig, 
 		MinIdleConns: cfg.MinIdleConns,
 		TLSConfig:    tlsCfg,
 	}
-
-	client := redis.NewUniversalClient(opts)
+	var client redis.UniversalClient
+	if cfg.Sentinel.Enabled() {
+		client = newFailoverClient(cfg.Sentinel, *opts)
+	} else {
+		client = redis.NewUniversalClient(opts)
+	}
 
 	encryptState := cfg.EncryptState == nil || *cfg.EncryptState
 	var stateDEK []byte
